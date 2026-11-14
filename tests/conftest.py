@@ -3,11 +3,14 @@
 import os
 
 import pytest
+from fastapi.testclient import TestClient
 from sqlalchemy import create_engine, text
 from sqlalchemy.engine import Engine
 from sqlalchemy.exc import OperationalError
 from sqlalchemy.orm import Session, sessionmaker
 
+from agriflow.api.deps import db_session
+from agriflow.api.main import create_app
 from agriflow.db import models  # noqa: F401  (registers tables)
 from agriflow.db.base import Base
 
@@ -44,3 +47,18 @@ def session(engine: Engine) -> Session:
         db.execute(text("TRUNCATE crops, fields, farms CASCADE"))
         db.commit()
         db.close()
+
+
+@pytest.fixture()
+def client(session: Session):
+    """FastAPI test client wired to the test database session."""
+    def use_test_session():
+        yield session
+
+    app = create_app()
+    app.dependency_overrides[db_session] = use_test_session
+    with TestClient(app) as test_client:
+        yield test_client
+    app.dependency_overrides.clear()
+
+

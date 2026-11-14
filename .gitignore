@@ -30,3 +30,7 @@ pgdata/
 
 word doc
 project-knowledge/AI-Agriculture-Conversation.docx
+
+# Frontend
+frontend/node_modules/
+frontend/dist/

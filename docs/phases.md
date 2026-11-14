@@ -23,8 +23,9 @@ flowchart LR
     classDef planned fill:#f5f5f5,stroke:#9e9e9e,stroke-dasharray:5 5,color:#555
     class p1,p2 done
     class p3 done
-    class p4 wip
-    class p5,p6,p7,p8,p9,p10,p11 planned
+    class p4 done
+    class p5 wip
+    class p6,p7,p8,p9,p10,p11 planned
 ```
 
 ## 2. Summary
@@ -34,8 +35,8 @@ flowchart LR
 | 1 | Scaffold | Project structure, config, first Claude call | Done | `main` |
 | 2 | Database and domain | Farm, Field, Crop stored in PostgreSQL | Done | `phase-2-domain-db` |
 | 3 | Repository and service | Clean data access and business rules | Done | `feature/phase-3-repo-service` |
-| 4 | API | FastAPI routes for farms, fields, crops | In progress | `feature/phase-4-api` |
-| 5 | Chat with streaming | Agronomist assistant that answers as it types | Planned | |
+| 4 | API | FastAPI routes for farms, fields, crops | Done | `feature/phase-4-api` |
+| 5 | Chat with streaming and minimal UI | Agronomist assistant that answers as it types, with a first React screen | In progress | `feature/phase-5-chat` |
 | 6 | Structured output and tools | Claude returns typed data and calls our functions | Planned | |
 | 7 | Vision and PDFs | Diagnose disease photos, read soil reports | Planned | |
 | 8 | Caching and batches | Lower cost for repeated and bulk calls | Planned | |
@@ -157,14 +158,35 @@ flowchart LR
 
 ---
 
-## Phase 5: Chat with streaming
+## Phase 5: Chat with streaming and minimal UI
 
-**Goal:** an agronomist assistant that streams its answer as it's written.
+**Goal:** an agronomist assistant that streams its answer as it's written, with a first screen to try it in. Login and the full security work stay in Phase 11.
 
-**Plan**
-- Streaming responses through the Claude layer
-- System prompt with agronomy rules
-- Session memory for a conversation
+**Built**
+- Backend first:
+  - `claude/client.py`: `stream_reply()` streams text from Claude. If the API is unreachable, the user sees a safe message and the detail is logged.
+  - `services/chat_service.py`: adds the agronomist rules to the prompt, adds the chosen farm's fields and crops as context, and sends only the last 10 turns.
+  - `POST /chat/stream`: takes the conversation so far, validates it, and streams back plain text. The server keeps no chat history.
+- Then the UI, in `frontend/`:
+  - Vite, React and TypeScript
+  - a farm picker, a chat window that streams the reply, Stop and Clear buttons
+  - replies shown as plain text, so they can't run as code
+  - a Vite proxy, so the browser talks only to the local backend
+
+**Rules applied**
+- The default model is Haiku 5.5, and each reply is capped at `AGRIFLOW_MAX_OUTPUT_TOKENS`.
+- The API key is read only by the backend. The browser never sees it.
+- Mock mode is on for all tests, so testing costs nothing.
+
+**How it was checked**
+- 45 tests pass in total. 10 are new chat tests, which run in mock mode. They cover the streamed reply, farm context, 404 for an unknown farm, 422 for a conversation that doesn't end with a user message, empty or oversized messages, too many messages, trimming of the history, and the safe message when Claude is unreachable.
+- Ruff lint is clean.
+- The UI passes the TypeScript check and the production build.
+
+**Open items**
+- Real replies need a live run: set `AGRIFLOW_MOCK_CLAUDE=false`, then start the backend and `npm run dev`. A short chat costs a fraction of a rupee.
+- Login, cookies and CSRF protection arrive in Phase 11.
+- Prompt caching for the long agronomist rules is planned for Phase 8.
 
 ---
 

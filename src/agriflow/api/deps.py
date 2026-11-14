@@ -10,6 +10,7 @@ from agriflow.db.session import get_session
 from agriflow.repositories.crop_repository import CropRepository
 from agriflow.repositories.farm_repository import FarmRepository
 from agriflow.repositories.field_repository import FieldRepository
+from agriflow.services.chat_service import ChatService
 from agriflow.services.crop_service import CropService
 from agriflow.services.farm_service import FarmService
 from agriflow.services.field_service import FieldService
@@ -31,6 +32,15 @@ def crop_service(session: Annotated[Session, Depends(db_session)]) -> CropServic
     return CropService(FieldRepository(session), CropRepository(session))
 
 
+def chat_service(
+    farms: Annotated[FarmService, Depends(farm_service)],
+    fields: Annotated[FieldService, Depends(field_service)],
+    crops: Annotated[CropService, Depends(crop_service)],
+) -> ChatService:
+    return ChatService(farms, fields, crops)
+
+
 FarmServiceDep = Annotated[FarmService, Depends(farm_service)]
+ChatServiceDep = Annotated[ChatService, Depends(chat_service)]
 FieldServiceDep = Annotated[FieldService, Depends(field_service)]
 CropServiceDep = Annotated[CropService, Depends(crop_service)]

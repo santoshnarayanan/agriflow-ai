@@ -7,13 +7,17 @@ mock mode for tests, and a single client instance.
 from __future__ import annotations
 
 import logging
+from collections.abc import Iterator
 from functools import lru_cache
 
-from anthropic import Anthropic
+from anthropic import Anthropic, APIConnectionError, APIStatusError
 
+from agriflow.claude.mock import MOCK_REPLY
 from agriflow.config import settings
 
 log = logging.getLogger("agriflow.claude")
+
+UNAVAILABLE_MESSAGE = "\n\n[The assistant is unavailable right now. Please try again shortly.]"
 
 # USD per 1M tokens (Anthropic first-party list prices). Check the pricing page if these change.
 PRICES = {
@@ -43,3 +47,33 @@ def log_usage(model: str, input_tokens: int, output_tokens: int) -> None:
         output_tokens,
         cost,
     )
+
+
+def stream_reply(system: str, messages: list[dict], model: str | None = None) -> Iterator[str]:
+    """Yield the assistant's reply as text pieces while Claude writes it.
+
+    CCA topics: streaming, max_tokens cap, usage logging, and a friendly error
+    instead of a stack trace when the API is unavailable.
+    """
+    model = model or settings.model
+
+    if settings.mock_claude:
+        for word in MOCK_REPLY.split(" "):
+            yield word + " "
+        log_usage(model, 0, 0)
+        return
+
+    try:
+        with get_client().messages.stream(
+            model=model,
+            max_tokens=settings.max_output_tokens,
+            system=system,
+            messages=messages,
+        ) as stream:
+            yield from stream.text_stream
+            final = stream.get_final_message()
+        log_usage(model, final.usage.input_tokens, final.usage.output_tokens)
+    except (APIConnectionError, APIStatusError) as exc:
+        # Log the detail server-side; show the user only a safe message.
+        log.warning("Claude call failed: %s", type(exc).__name__)
+        yield UNAVAILABLE_MESSAGE
