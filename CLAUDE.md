@@ -13,7 +13,8 @@ Full vision: `project-knowledge/Project Envison.txt`. Background documents are i
 
 ## Commands
 - Setup: `python -m venv .venv` then `.venv\Scripts\activate` then `pip install -e ".[dev]"`
-- Database: `podman compose up -d db`
+- Database: start the Podman container as in `README.md` (PostgreSQL 18, port 5433). `podman compose` is not installed.
+- Migrations: `python -m alembic upgrade head` (new migration: `python -m alembic revision --autogenerate -m "message"`)
 - Tests (no API calls): `pytest`
 - Lint: `ruff check .`
 - First Claude call: `python scripts/hello_claude.py`
@@ -36,10 +37,18 @@ Full vision: `project-knowledge/Project Envison.txt`. Background documents are i
 - `claude/`: the only place that talks to Anthropic.
 - `agents/` (phases 5 to 10): tool definitions, prompts, and orchestration.
 
+## Documentation (keep current)
+- `docs/architecture.md`: the living system design with Mermaid diagrams.
+- `docs/phases.md`: one section per phase (goal, built, verified, open items).
+- At the end of every phase, update both files and the status table in `README.md`. Do not copy their content into this file; link to them.
+
+## Database address
+Use `127.0.0.1`, not `localhost`. On Windows, `localhost` adds about ten seconds per connection. The address is set in `src/agriflow/config.py` (the default), `tests/conftest.py`, and `.env.example`. Keep those three in step.
+
 ## Phases
-1. Scaffold, config, first Claude call (current)
-2. Database and domain: Farm, Field, Crop on Postgres
-3. Repository and service layer
+1. Scaffold, config, first Claude call (done)
+2. Database and domain: Farm, Field, Crop on Postgres (done, branch `phase-2-domain-db`)
+3. Repository and service layer (current)
 4. API layer
 5. Agronomist chat with streaming
 6. Structured outputs and tool use
