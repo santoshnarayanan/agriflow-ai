@@ -23,7 +23,8 @@ flowchart LR
     classDef planned fill:#f5f5f5,stroke:#9e9e9e,stroke-dasharray:5 5,color:#555
     class p1,p2 done
     class p3 done
-    class p4,p5,p6,p7,p8,p9,p10,p11 planned
+    class p4 wip
+    class p5,p6,p7,p8,p9,p10,p11 planned
 ```
 
 ## 2. Summary
@@ -33,7 +34,7 @@ flowchart LR
 | 1 | Scaffold | Project structure, config, first Claude call | Done | `main` |
 | 2 | Database and domain | Farm, Field, Crop stored in PostgreSQL | Done | `phase-2-domain-db` |
 | 3 | Repository and service | Clean data access and business rules | Done | `feature/phase-3-repo-service` |
-| 4 | API | FastAPI routes for farms, fields, crops | Planned | |
+| 4 | API | FastAPI routes for farms, fields, crops | In progress | `feature/phase-4-api` |
 | 5 | Chat with streaming | Agronomist assistant that answers as it types | Planned | |
 | 6 | Structured output and tools | Claude returns typed data and calls our functions | Planned | |
 | 7 | Vision and PDFs | Diagnose disease photos, read soil reports | Planned | |
@@ -128,10 +129,31 @@ flowchart LR
 
 **Goal:** expose farm data over HTTP.
 
-**Plan**
-- FastAPI routes for farms, fields and crops
-- Request and response models with validation
-- Health endpoint and `/docs`
+**Built**
+- `api/main.py`: the FastAPI app. Maps `NotFoundError` to 404 and `BusinessRuleError` to 422. Adds `GET /health`.
+- `api/routes/`: farms, fields and crops, under the paths below
+- `api/schemas.py`: request bodies that reject unknown fields and invalid values
+- `api/deps.py`: one database session per request, and the services built from it
+
+| Method | Path | Result |
+|---|---|---|
+| POST | `/farms` | 201 created |
+| GET | `/farms` | list |
+| GET, PUT, DELETE | `/farms/{id}` | read, rename, delete (204) |
+| POST, GET | `/farms/{id}/fields` | create (201), list |
+| GET, PUT, DELETE | `/fields/{id}` | read, update, delete (204) |
+| POST, GET | `/fields/{id}/crops` | plant (201), list |
+| GET, DELETE | `/crops/{id}` | read, remove (204) |
+| GET | `/health` | status and version |
+
+**How it was checked**
+- 35 tests pass in total. The 8 API tests use FastAPI's test client against the Podman test database. They cover CRUD, 404 for missing items, 422 for invalid input and broken rules, and unknown fields being rejected.
+- Ruff lint is clean.
+- Service tests now expect `BusinessRuleError` for an invalid field update, so the API returns 422 rather than a server error.
+
+**Open items**
+- Start the server yourself to check the interactive docs: `python -m uvicorn agriflow.api.main:app --reload`, then open http://127.0.0.1:8000/docs.
+- No authentication yet. It arrives with the React UI in Phase 11.
 
 ---
 

@@ -1,0 +1,44 @@
+"""FastAPI application. Run with: uvicorn agriflow.api.main:app --reload
+
+Interactive docs: http://127.0.0.1:8000/docs
+"""
+
+from fastapi import FastAPI, Request
+from fastapi.responses import JSONResponse
+
+from agriflow import __version__
+from agriflow.api.routes.crops import crops_router, field_crops_router
+from agriflow.api.routes.farms import router as farms_router
+from agriflow.api.routes.fields import farm_fields_router, fields_router
+from agriflow.services.errors import BusinessRuleError, NotFoundError
+
+
+def create_app() -> FastAPI:
+    app = FastAPI(
+        title="AGRIFLOW-AI",
+        version=__version__,
+        description="Agricultural intelligence platform: farms, fields and crops.",
+    )
+
+    app.include_router(farms_router)
+    app.include_router(farm_fields_router)
+    app.include_router(fields_router)
+    app.include_router(field_crops_router)
+    app.include_router(crops_router)
+
+    @app.exception_handler(NotFoundError)
+    async def not_found(_: Request, exc: NotFoundError) -> JSONResponse:
+        return JSONResponse(status_code=404, content={"detail": str(exc)})
+
+    @app.exception_handler(BusinessRuleError)
+    async def business_rule(_: Request, exc: BusinessRuleError) -> JSONResponse:
+        return JSONResponse(status_code=422, content={"detail": str(exc)})
+
+    @app.get("/health", tags=["system"])
+    def health() -> dict[str, str]:
+        return {"status": "ok", "version": __version__}
+
+    return app
+
+
+app = create_app()
