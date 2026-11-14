@@ -1,6 +1,6 @@
 # AGRIFLOW-AI Architecture
 
-> Living document. Updated at the end of every phase. Last updated: **Phase 2**.
+> Living document. Updated at the end of every phase. Last updated: **Phase 3**.
 > Legend: green = built, grey dashed = planned.
 
 ## 1. What the system does
@@ -21,11 +21,11 @@ flowchart LR
 
     classDef built fill:#c8e6c9,stroke:#2e7d32,color:#000
     classDef planned fill:#f5f5f5,stroke:#9e9e9e,stroke-dasharray:5 5,color:#555
-    class db,claude,anthropic built
-    class ui,api,svc,repo planned
+    class db,claude,anthropic,svc,repo built
+    class ui,api planned
 ```
 
-Only the database and the Claude layer exist today. The rest is built phase by phase.
+Built so far: the database, the domain, the repositories, the services, and the Claude layer. The API and UI are added in later phases.
 
 ## 3. Layers and folders
 
@@ -33,8 +33,8 @@ Only the database and the Claude layer exist today. The rest is built phase by p
 |---|---|---|---|
 | Domain | `src/agriflow/domain/` | Business shapes: Farm, Field, Crop | No database or network code |
 | Database | `src/agriflow/db/` | SQLAlchemy tables and sessions | Only place that knows table layout |
-| Repositories | `src/agriflow/repositories/` *(Phase 3)* | Read and write rows | Only layer that runs queries |
-| Services | `src/agriflow/services/` *(Phase 3)* | Business rules, calls Claude | Never writes SQL directly |
+| Repositories | `src/agriflow/repositories/` | Read and write rows, return domain models | Only layer that runs queries |
+| Services | `src/agriflow/services/` | Business rules, raise domain errors | Never writes SQL directly |
 | API | `src/agriflow/api/` *(Phase 4)* | HTTP routes | Thin: validate, call a service, return |
 | Claude | `src/agriflow/claude/` | The only Anthropic SDK client | All model calls go through here |
 | Agents | `src/agriflow/agents/` *(Phase 6+)* | Tools, prompts, orchestration | Uses Claude through the Claude layer |

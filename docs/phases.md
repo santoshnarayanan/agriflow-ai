@@ -22,7 +22,7 @@ flowchart LR
     classDef wip fill:#fff9c4,stroke:#f9a825,color:#000
     classDef planned fill:#f5f5f5,stroke:#9e9e9e,stroke-dasharray:5 5,color:#555
     class p1,p2 done
-    class p3 wip
+    class p3 done
     class p4,p5,p6,p7,p8,p9,p10,p11 planned
 ```
 
@@ -32,7 +32,7 @@ flowchart LR
 |---|---|---|---|---|
 | 1 | Scaffold | Project structure, config, first Claude call | Done | `main` |
 | 2 | Database and domain | Farm, Field, Crop stored in PostgreSQL | Done | `phase-2-domain-db` |
-| 3 | Repository and service | Clean data access and business rules | Planned | |
+| 3 | Repository and service | Clean data access and business rules | Done | `feature/phase-3-repo-service` |
 | 4 | API | FastAPI routes for farms, fields, crops | Planned | |
 | 5 | Chat with streaming | Agronomist assistant that answers as it types | Planned | |
 | 6 | Structured output and tools | Claude returns typed data and calls our functions | Planned | |
@@ -98,10 +98,29 @@ flowchart LR
 
 **Goal:** separate data access from business rules, so the API and Claude features both use the same logic.
 
-**Plan**
-- Repositories: create, read, update and delete for Farm, Field and Crop
-- Services: business rules, such as "a field must belong to an existing farm"
-- Unit tests for services using fake repositories
+**Built**
+- `repositories/`: `FarmRepository`, `FieldRepository`, `CropRepository`. They are the only code that runs queries, and they return domain models, never ORM rows.
+- `services/`: `FarmService`, `FieldService`, `CropService`, holding the business rules:
+  - a field must belong to an existing farm
+  - a crop must be planted in an existing field
+  - harvest can't come before sowing
+  - area must stay above zero when a field is updated
+  - missing items raise `NotFoundError`; broken rules raise `BusinessRuleError`
+- `services/errors.py`: the two error types the API will map to HTTP codes in Phase 4
+
+**How it was checked**
+- 27 tests pass in total:
+  - 10 service tests use in-memory fake repositories, so they run with no database
+  - 4 repository tests run against the Podman test database
+  - 13 tests from Phases 1 and 2 still pass
+- Ruff lint is clean
+
+**Decisions made**
+- Services raise domain errors, not HTTP errors. This keeps the business layer free of web code.
+- The Claude layer will sit beside the services and will not run SQL.
+
+**Open items**
+- No API yet. Phase 4 adds the routes.
 
 ---
 
