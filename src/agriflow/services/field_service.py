@@ -2,6 +2,8 @@
 
 from uuid import UUID
 
+from pydantic import ValidationError
+
 from agriflow.domain.field import Field
 from agriflow.repositories.farm_repository import FarmRepository
 from agriflow.repositories.field_repository import FieldRepository
@@ -42,7 +44,10 @@ class FieldService:
             update={"name": name.strip(), "area_ha": area_ha, "soil_type": soil_type}
         )
         # Re-validate through the domain model so area_ha > 0 is enforced on update too.
-        Field.model_validate(updated.model_dump())
+        try:
+            Field.model_validate(updated.model_dump())
+        except ValidationError as exc:
+            raise BusinessRuleError(str(exc)) from exc
         result = self._fields.update(updated)
         if result is None:
             raise NotFoundError(f"Field {field_id} not found")

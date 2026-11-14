@@ -102,7 +102,7 @@ def test_create_field_under_existing_farm(farm_service, field_service):
 def test_field_update_rejects_zero_area(farm_service, field_service):
     farm = farm_service.create("Farm")
     field = field_service.create(farm.id, "Plot A", area_ha=5.0)
-    with pytest.raises(ValueError):
+    with pytest.raises(BusinessRuleError):
         field_service.update(field.id, "Plot A", area_ha=0)
 
 

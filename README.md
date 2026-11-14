@@ -9,7 +9,7 @@ An AI-powered agricultural intelligence platform, built as a hands-on project fo
 | 1 | Scaffold and first Claude call | Done |
 | 2 | Database and domain (Farm, Field, Crop) | Done |
 | 3 | Repository and service layer | Done |
-| 4 | API | Next |
+| 4 | API | In progress |
 | 5–11 | Chat, tools, vision, caching, MCP, agents, React UI | Planned |
 
 ## Documentation
