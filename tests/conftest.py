@@ -1,0 +1,46 @@
+"""Shared fixtures. Database tests run against the Podman test database (agriflow_test)."""
+
+import os
+
+import pytest
+from sqlalchemy import create_engine, text
+from sqlalchemy.engine import Engine
+from sqlalchemy.exc import OperationalError
+from sqlalchemy.orm import Session, sessionmaker
+
+from agriflow.db import models  # noqa: F401  (registers tables)
+from agriflow.db.base import Base
+
+TEST_DATABASE_URL = os.getenv(
+    "AGRIFLOW_TEST_DATABASE_URL",
+    "postgresql+psycopg://agriflow:agriflow@127.0.0.1:5433/agriflow_test",
+)
+
+
+@pytest.fixture(scope="session")
+def engine() -> Engine:
+    eng = create_engine(TEST_DATABASE_URL, pool_pre_ping=True)
+    try:
+        with eng.connect() as conn:
+            conn.execute(text("select 1"))
+    except OperationalError as exc:  # pragma: no cover - only when Podman is down
+        pytest.skip(f"Podman PostgreSQL not reachable at {TEST_DATABASE_URL}: {exc}")
+    Base.metadata.drop_all(eng)
+    Base.metadata.create_all(eng)
+    yield eng
+    Base.metadata.drop_all(eng)
+    eng.dispose()
+
+
+@pytest.fixture()
+def session(engine: Engine) -> Session:
+    factory = sessionmaker(bind=engine, expire_on_commit=False)
+    db = factory()
+    try:
+        yield db
+    finally:
+        db.rollback()
+        # Clean all rows so each test starts empty
+        db.execute(text("TRUNCATE crops, fields, farms CASCADE"))
+        db.commit()
+        db.close()
