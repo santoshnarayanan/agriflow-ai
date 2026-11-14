@@ -1,0 +1,189 @@
+# AGRIFLOW-AI Phases
+
+> One section per phase: what it aimed to do, what was built, and how it was checked.
+> Status: **Done**, **In progress**, or **Planned**.
+
+## 1. Roadmap
+
+```mermaid
+flowchart LR
+    p1[1 Scaffold<br/>and first call] --> p2[2 Database<br/>and domain]
+    p2 --> p3[3 Repository<br/>and service]
+    p3 --> p4[4 API]
+    p4 --> p5[5 Chat with<br/>streaming]
+    p5 --> p6[6 Structured output<br/>and tools]
+    p6 --> p7[7 Vision<br/>and PDFs]
+    p7 --> p8[8 Caching<br/>and batches]
+    p8 --> p9[9 MCP server]
+    p9 --> p10[10 Multi-agent<br/>orchestrator]
+    p10 --> p11[11 React UI<br/>and security]
+
+    classDef done fill:#c8e6c9,stroke:#2e7d32,color:#000
+    classDef wip fill:#fff9c4,stroke:#f9a825,color:#000
+    classDef planned fill:#f5f5f5,stroke:#9e9e9e,stroke-dasharray:5 5,color:#555
+    class p1,p2 done
+    class p3 wip
+    class p4,p5,p6,p7,p8,p9,p10,p11 planned
+```
+
+## 2. Summary
+
+| # | Phase | Goal | Status | Branch |
+|---|---|---|---|---|
+| 1 | Scaffold | Project structure, config, first Claude call | Done | `main` |
+| 2 | Database and domain | Farm, Field, Crop stored in PostgreSQL | Done | `phase-2-domain-db` |
+| 3 | Repository and service | Clean data access and business rules | Planned | |
+| 4 | API | FastAPI routes for farms, fields, crops | Planned | |
+| 5 | Chat with streaming | Agronomist assistant that answers as it types | Planned | |
+| 6 | Structured output and tools | Claude returns typed data and calls our functions | Planned | |
+| 7 | Vision and PDFs | Diagnose disease photos, read soil reports | Planned | |
+| 8 | Caching and batches | Lower cost for repeated and bulk calls | Planned | |
+| 9 | MCP server | Expose farm data to Claude Desktop | Planned | |
+| 10 | Multi-agent orchestrator | Soil, weather and disease agents under one coordinator | Planned | |
+| 11 | React UI and security | Login, dashboards, secure cookies | Planned | |
+
+---
+
+## Phase 1: Scaffold and first call
+
+**Goal:** set up the project so every later phase has a clean base, and prove the Claude connection works.
+
+**Built**
+- Python package layout under `src/agriflow/`
+- `config.py`: all settings and model IDs in one place
+- `claude/client.py`: the single Anthropic client, with usage and cost logging
+- `claude/mock.py`: offline responses for tests
+- `scripts/hello_claude.py`: one Haiku 5.5 call that prints the answer and cost
+- `CLAUDE.md`, two project skills, `README.md`, `.gitignore`, `.env.example`
+- Three offline tests
+
+**How it was checked**
+- Tests pass with no network.
+- `hello_claude.py` returned an answer from `claude-haiku-5-5` with `stop_reason: end_turn`.
+
+**Open items:** none.
+
+---
+
+## Phase 2: Database and domain
+
+**Goal:** store Farm, Field and Crop in PostgreSQL 18 with rules that protect the data.
+
+**Built**
+- `domain/`: Farm, Field and Crop as Pydantic models
+  - Field area must be greater than zero
+  - Crop harvest can't come before sowing
+- `db/`: SQLAlchemy tables, base class with naming rules, session factory
+- `migrations/`: Alembic setup and the first migration `create farms fields crops`
+- PostgreSQL 18 in Podman on port **5433**, so it doesn't clash with the native install on 5432
+- Test database `agriflow_test` on the same Podman server
+
+**How it was checked**
+- 13 tests pass in total: 6 domain tests (offline), 4 database tests (against Podman), and 3 Claude client tests from Phase 1
+- Migration applied to the development database; the three tables exist
+- Deleting a farm removes its fields and crops (verified by a test)
+- Ruff lint is clean
+
+**Decisions made**
+- Database connection uses `127.0.0.1`, not `localhost`. On Windows, `localhost` added about ten seconds per connection.
+- Tests use a separate database so they never touch development data.
+
+**Open items**
+- The Phase 2 doc and architecture doc were written after the code was committed.
+- `.env.example` and `config.py` both hold the database address. Keep them in step.
+
+---
+
+## Phase 3: Repository and service layer
+
+**Goal:** separate data access from business rules, so the API and Claude features both use the same logic.
+
+**Plan**
+- Repositories: create, read, update and delete for Farm, Field and Crop
+- Services: business rules, such as "a field must belong to an existing farm"
+- Unit tests for services using fake repositories
+
+---
+
+## Phase 4: API
+
+**Goal:** expose farm data over HTTP.
+
+**Plan**
+- FastAPI routes for farms, fields and crops
+- Request and response models with validation
+- Health endpoint and `/docs`
+
+---
+
+## Phase 5: Chat with streaming
+
+**Goal:** an agronomist assistant that streams its answer as it's written.
+
+**Plan**
+- Streaming responses through the Claude layer
+- System prompt with agronomy rules
+- Session memory for a conversation
+
+---
+
+## Phase 6: Structured output and tools
+
+**Goal:** Claude returns typed data and can call our functions.
+
+**Plan**
+- Structured outputs for recommendations
+- Tool use: `get_soil`, `get_weather`, `create_alert`
+- Tool runner loop with input validation
+
+---
+
+## Phase 7: Vision and PDFs
+
+**Goal:** diagnose disease from photos and read soil reports.
+
+**Plan**
+- Image input for disease diagnosis
+- PDF input for soil reports, using the Files API and citations
+
+---
+
+## Phase 8: Caching and batches
+
+**Goal:** lower the cost of repeated and bulk work.
+
+**Plan**
+- Prompt caching for the long agronomy prompt
+- Message Batches for nightly risk scoring (50% cheaper)
+
+---
+
+## Phase 9: MCP server
+
+**Goal:** let Claude Desktop read farm data.
+
+**Plan**
+- MCP server exposing farm and field read tools
+
+---
+
+## Phase 10: Multi-agent orchestrator
+
+**Goal:** soil, weather and disease agents under one coordinator.
+
+**Plan**
+- Specialist agents, each with one job
+- Orchestrator on `claude-sonnet-5-5`
+- Graceful fallback when an agent fails
+
+---
+
+## Phase 11: React UI and security
+
+**Goal:** a secure web app for farms, fields, crops and recommendations.
+
+**Plan**
+- React + TypeScript + Vite, TanStack Router and Query, Tailwind and shadcn/ui
+- Login with httpOnly cookies, CSRF protection, strict Content Security Policy
+- Role-based screens, enforced again by the API
+- Playwright end-to-end tests
