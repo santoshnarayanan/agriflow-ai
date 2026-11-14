@@ -1,0 +1,49 @@
+# AGRIFLOW-AI
+
+## AI-Powered Agricultural Intelligence Platform
+
+AGRIFLOW-AI is an Agricultural Intelligence Platform designed to help farmers, agronomists, cooperatives, and agricultural enterprises manage farm operations, monitor crop lifecycles, analyze soil health, track irrigation events, record yield measurements, log disease observations, and build toward AI-driven agricultural decision intelligence.
+
+The platform combines farm management, field management, crop management, soil intelligence, weather intelligence, sensor telemetry, irrigation management, yield tracking, disease observation, satellite observation, structured recommendations and alerts (Phase 13), domain events and ML engine stubs (Phase 14), AI Feature Store, CQRS dashboard read models, Digital Twin state, event-driven intelligence projection, and platform JWT operator auth (Phase 15), Farm Copilot / GaaS, Temporal workflows, MCP tool evaluation, and Prometheus metrics (Phase 16), plus a React operational UI into a unified agricultural operating platform.
+
+---
+
+## Vision
+
+AGRIFLOW-AI aims to evolve from a farm management platform into a comprehensive Agricultural Intelligence Platform capable of supporting:
+
+* Precision Agriculture
+* Predictive Agriculture
+* Digital Twin Agriculture
+* AI-Assisted Decision Making
+* Sustainable Farming
+* Autonomous Agriculture
+
+
+
+Envision solution hierarchy
+
+
+Current Domain Hierarchy
+Farm                                         (PostgreSQL — relational; Farm CRUD API — Phase 13)
+ └── Field                                   (PostgreSQL — relational)
+      ├── Crop                               (PostgreSQL — relational)
+      │    ├── YieldRecord                   (Phase 9 — TimescaleDB hypertable)
+      │    └── DiseaseObservation            (Phase 10 — TimescaleDB hypertable)
+      ├── SoilProfile                        (PostgreSQL — relational)
+      ├── WeatherRecord                      (Phase 5 — TimescaleDB hypertable)
+      ├── SensorReading                      (Phase 7 — TimescaleDB hypertable)
+      ├── IrrigationEvent                    (Phase 8 — TimescaleDB hypertable)
+      ├── SatelliteObservation               (Phase 11 — TimescaleDB hypertable)
+      ├── Recommendation                     (Phase 13 — PostgreSQL — relational)
+      └── Alert                              (Phase 13 — PostgreSQL — relational)
+
+Phase 12: TimescaleDB 2.28.1 · 6 hypertables · compression · continuous aggregates · retention
+Phase 13: Decision layer (recommendations · alerts) on standard PostgreSQL tables
+Phase 14: Domain event outbox · consumer inbox · Redpanda relay (optional) · ML engine stubs
+Phase 15: Feature snapshots · dashboard read models · digital twin state · platform_users
+Phase 16: Temporal soil-moisture workflow · Farm Copilot · MCP · `/metrics`
+
+
+
+Podman desktop

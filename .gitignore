@@ -1,0 +1,32 @@
+# Secrets - never commit
+.env
+.env.*
+!.env.example
+
+# Python
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+.ruff_cache/
+*.egg-info/
+build/
+dist/
+
+# Editors / OS
+.vscode/
+!.vscode/extensions.json
+.idea/
+.DS_Store
+Thumbs.db
+
+# Local data
+*.log
+data/
+pgdata/
+
+# Claude Code local settings (personal; shared settings.json stays committed)
+.claude/settings.local.json
+
+word doc
+project-knowledge/AI-Agriculture-Conversation.docx

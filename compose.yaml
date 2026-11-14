@@ -1,0 +1,23 @@
+# Podman compose: local PostgreSQL 18 for AGRIFLOW-AI.
+# Start: podman compose up -d db
+# TimescaleDB is added in a later phase (phase 2b).
+services:
+  db:
+    image: docker.io/library/postgres:18
+    container_name: agriflow-db
+    environment:
+      POSTGRES_USER: agriflow
+      POSTGRES_PASSWORD: agriflow
+      POSTGRES_DB: agriflow
+    ports:
+      - "5432:5432"
+    volumes:
+      - agriflow-pgdata:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U agriflow -d agriflow"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+volumes:
+  agriflow-pgdata:

@@ -1,0 +1,53 @@
+# AGRIFLOW-AI - project guide for Claude
+
+AGRIFLOW-AI is an agricultural intelligence platform: farms, fields, crops, soil, weather, irrigation, yield, disease, and AI recommendations. It is also the hands-on practice project for the Claude Certified Architect (CCA) Foundation and Architect exams.
+
+Full vision: `project-knowledge/Project Envison.txt`. Background documents are in `project-knowledge/`.
+
+## Stack
+- Python 3.11+ (3.11 is installed locally), FastAPI, SQLAlchemy 2.x, Pydantic v2
+- PostgreSQL 18 in Podman (`compose.yaml`); TimescaleDB is added in a later phase
+- Claude via the official `anthropic` Python SDK only. Never use OpenAI-compatible shims.
+- Frontend (later phase): React + Vite
+- Git hosting: GitHub. Never commit `.env`.
+
+## Commands
+- Setup: `python -m venv .venv` then `.venv\Scripts\activate` then `pip install -e ".[dev]"`
+- Database: `podman compose up -d db`
+- Tests (no API calls): `pytest`
+- Lint: `ruff check .`
+- First Claude call: `python scripts/hello_claude.py`
+- API (phase 2+): `uvicorn agriflow.api.main:app --reload`
+
+## Claude usage rules (cost and exam discipline)
+1. Default model is `claude-haiku-5-5`. Switch the orchestrator to `claude-sonnet-5-5` only when a task needs stronger reasoning. Opus is not used at runtime.
+2. Every model call goes through `agriflow.claude.client` so usage and cost get logged. Do not create `Anthropic()` clients elsewhere.
+3. Read the model ID and token limits from `agriflow.config`. Do not hardcode model strings in feature code.
+4. Tests use mock mode (`AGRIFLOW_MOCK_CLAUDE=true`) and never spend credits.
+5. Set `max_tokens` explicitly on every request. Cap output with `AGRIFLOW_MAX_OUTPUT_TOKENS`.
+6. Do not send `temperature`, `top_p`, `top_k`, `budget_tokens`, or assistant prefill. They are removed or rejected on current models.
+7. Never print, log, or paste the API key. Load it only from the environment.
+
+## Architecture layers
+- `domain/`: pure models (Farm, Field, Crop). No I/O.
+- `repositories/`: database access only.
+- `services/`: business logic. Calls repositories and Claude.
+- `api/`: FastAPI routes. Thin, calls services.
+- `claude/`: the only place that talks to Anthropic.
+- `agents/` (phases 5 to 10): tool definitions, prompts, and orchestration.
+
+## Phases
+1. Scaffold, config, first Claude call (current)
+2. Database and domain: Farm, Field, Crop on Postgres
+3. Repository and service layer
+4. API layer
+5. Agronomist chat with streaming
+6. Structured outputs and tool use
+7. Vision and PDF input
+8. Prompt caching and Batches
+9. MCP server
+10. Multi-agent orchestrator
+11. React frontend
+
+## Exam topics mapped to this project
+Track the CCA domains here as features are built: prompt engineering, tool design and MCP, context management, reliability and error handling, cost and latency, and multi-agent architecture. The skills in `.claude/skills/` hold the repeatable patterns.
