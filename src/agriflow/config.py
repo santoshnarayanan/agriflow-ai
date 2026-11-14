@@ -13,7 +13,7 @@ class Settings(BaseSettings):
     orchestrator_model: str = "claude-haiku-5-5"
     mock_claude: bool = False
     max_output_tokens: int = 512
-    database_url: str = "postgresql+psycopg://agriflow:agriflow@localhost:5432/agriflow"
+    database_url: str = "postgresql+psycopg://agriflow:agriflow@localhost:5433/agriflow"
 
 
 @lru_cache
