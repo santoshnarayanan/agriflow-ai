@@ -49,7 +49,8 @@ Use `127.0.0.1`, not `localhost`. On Windows, `localhost` adds about ten seconds
 1. Scaffold, config, first Claude call (done)
 2. Database and domain: Farm, Field, Crop on Postgres (done, branch `phase-2-domain-db`)
 3. Repository and service layer (done)
-4. API (current)
+4. API (done)
+5. Chat with streaming and minimal React UI (current, branch `feature/phase-5-chat`)
 4. API layer
 5. Agronomist chat with streaming
 6. Structured outputs and tool use

@@ -2,6 +2,8 @@
 
 from dataclasses import dataclass
 
+MOCK_REPLY = "This is a mock agronomist reply. Real answers come from Claude when mock mode is off."
+
 
 @dataclass
 class MockUsage:

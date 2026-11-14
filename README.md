@@ -9,8 +9,9 @@ An AI-powered agricultural intelligence platform, built as a hands-on project fo
 | 1 | Scaffold and first Claude call | Done |
 | 2 | Database and domain (Farm, Field, Crop) | Done |
 | 3 | Repository and service layer | Done |
-| 4 | API | In progress |
-| 5–11 | Chat, tools, vision, caching, MCP, agents, React UI | Planned |
+| 4 | API | Done |
+| 5 | Chat with streaming and minimal UI | In progress |
+| 6–11 | Tools, vision, caching, MCP, agents, full UI and security | Planned |
 
 ## Documentation
 
@@ -53,6 +54,20 @@ First Claude call (costs a fraction of a rupee on Haiku):
 ```bash
 python scripts/hello_claude.py
 ```
+
+Run the API and the chat screen (two terminals):
+
+```bash
+python -m uvicorn agriflow.api.main:app --reload
+```
+
+```bash
+cd frontend
+npm install
+npm run dev
+```
+
+Open http://127.0.0.1:5173 in a browser. Set `AGRIFLOW_MOCK_CLAUDE=true` in `.env` to test without spending credits.
 
 Tests (no network, no credits):
 

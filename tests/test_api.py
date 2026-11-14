@@ -2,25 +2,6 @@
 
 from uuid import uuid4
 
-import pytest
-from fastapi.testclient import TestClient
-from sqlalchemy.orm import Session
-
-from agriflow.api.deps import db_session
-from agriflow.api.main import create_app
-
-
-@pytest.fixture()
-def client(session: Session):
-    def use_test_session():
-        yield session
-
-    app = create_app()
-    app.dependency_overrides[db_session] = use_test_session
-    with TestClient(app) as test_client:
-        yield test_client
-    app.dependency_overrides.clear()
-
 
 def test_health(client):
     response = client.get("/health")

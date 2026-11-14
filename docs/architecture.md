@@ -1,6 +1,6 @@
 # AGRIFLOW-AI Architecture
 
-> Living document. Updated at the end of every phase. Last updated: **Phase 4**.
+> Living document. Updated at the end of every phase. Last updated: **Phase 5**.
 > Legend: green = built, grey dashed = planned.
 
 ## 1. What the system does
@@ -21,11 +21,10 @@ flowchart LR
 
     classDef built fill:#c8e6c9,stroke:#2e7d32,color:#000
     classDef planned fill:#f5f5f5,stroke:#9e9e9e,stroke-dasharray:5 5,color:#555
-    class db,claude,anthropic,svc,repo,api built
-    class ui planned
+    class db,claude,anthropic,svc,repo,api,ui built
 ```
 
-Built so far: the database, the domain, the repositories, the services, the API, and the Claude layer. The UI is added in Phase 11.
+Built so far: the database, the domain, the repositories, the services, the API, the Claude layer (with streaming), and a minimal chat UI. Phase 11 turns the UI into the full app with login and security.
 
 ## 3. Layers and folders
 
@@ -38,7 +37,7 @@ Built so far: the database, the domain, the repositories, the services, the API,
 | API | `src/agriflow/api/` | HTTP routes and request schemas | Thin: validate, call a service, return |
 | Claude | `src/agriflow/claude/` | The only Anthropic SDK client | All model calls go through here |
 | Agents | `src/agriflow/agents/` *(Phase 6+)* | Tools, prompts, orchestration | Uses Claude through the Claude layer |
-| UI | `frontend/` *(Phase 11)* | React screens | Never calls Anthropic directly |
+| UI | `frontend/` | React screens (minimal chat in Phase 5) | Never calls Anthropic directly |
 
 ## 4. Data model (built in Phase 2)
 
