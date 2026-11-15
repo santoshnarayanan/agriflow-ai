@@ -145,7 +145,63 @@ flowchart LR
 
 Every tool call is validated and read-only. A bad call returns an error result to Claude instead of stopping the loop.
 
-## 9. Key decisions
+## 9. Code structure: how the folders connect
+
+Each box is a folder under `src/agriflow/`. Each arrow means "imports from". The arrows show the rules: the API calls services, services call repositories, and only the `claude` folder talks to Anthropic.
+
+```mermaid
+flowchart TB
+    api[api<br/>routes, deps, main]
+    agents[agents<br/>tools, farm agent, schemas]
+    services[services<br/>business rules]
+    documents[documents<br/>upload checks, schemas]
+    repositories[repositories<br/>queries]
+    db[db<br/>tables, session]
+    domain[domain<br/>pure models]
+    claude[claude<br/>the only Anthropic client]
+    config[config<br/>settings]
+
+    api --> services
+    api --> repositories
+    api --> db
+    api --> agents
+    api --> documents
+    api --> claude
+    api --> domain
+    agents --> services
+    agents --> claude
+    agents --> config
+    services --> repositories
+    services --> domain
+    services --> claude
+    services --> documents
+    services --> agents
+    documents -->|errors| services
+    repositories --> db
+    repositories --> domain
+    db --> config
+    claude --> config
+
+    classDef entry fill:#e3f2fd,stroke:#1565c0,color:#000
+    classDef core fill:#c8e6c9,stroke:#2e7d32,color:#000
+    classDef leaf fill:#f5f5f5,stroke:#9e9e9e,color:#000
+    class api entry
+    class services,agents,documents core
+    class domain,config,db,claude,repositories leaf
+```
+
+**Reading the diagram**
+- **Entry:** `api` is the only folder that knows about HTTP. It contains no business rules.
+- **Core:** `services` holds the rules. `agents` and `documents` sit beside it.
+- **Leaves:** `domain` has no dependencies. `config` and `claude` depend only on settings.
+
+**Two links to tidy**
+- `services` and `agents` import each other: the recommendation service uses the agent's output schema, and the agent tools use the services. The fix is to move the shared schema into `domain`.
+- `documents` and `services` import each other: upload checks use the shared error types. The fix is the same: move the error types into `domain`.
+
+Checked against the imports in the code at Phase 7.
+
+## 10. Key decisions
 
 | Decision | Choice | Where recorded |
 |---|---|---|
