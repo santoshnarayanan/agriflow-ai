@@ -41,8 +41,9 @@ flowchart TB
     classDef done fill:#c8e6c9,stroke:#2e7d32,color:#000
     classDef planned fill:#f5f5f5,stroke:#9e9e9e,stroke-dasharray:5 5,color:#555
     class p1,p2,p3,p4,p5,p6 done
-    class p7 wip
-    class p8,p9,p10,p11,p12,p13,p14,p15,p16,p17,p18,p19,p20,p21,p22 planned
+    class p7 done
+    class p8 wip
+    class p9,p10,p11,p12,p13,p14,p15,p16,p17,p18,p19,p20,p21,p22 planned
 ```
 
 ## 2. Summary
@@ -56,7 +57,7 @@ flowchart TB
 | 5 | Chat and minimal UI | Streaming agronomist chat with a first React screen | Done | `feature/phase-5-chat` |
 | 6 | Structured output and tools | Typed recommendations; assistant that looks up farm data | Done | `feature/phase-6-tools` |
 | 7 | Vision and PDFs | Diagnose photos, read soil reports, cite the source | In progress | feature/phase-7-vision-pdf |
-| 8 | RAG with citations | Answers grounded in a knowledge base, with sources | Planned | |
+| 8 | RAG with citations | Answers grounded in a knowledge base, with sources | In progress | feature/phase-8-rag |
 | 9 | Cost, caching and evals | Prompt caching, Batches, token budgets, an evaluation gate | Planned | |
 | 10 | Time-series data and forecasting | TimescaleDB, sensor and weather tools, a forecasting baseline | Planned | |
 | 11 | MCP server | Farm data available to Claude Desktop and other MCP clients | Planned | |
@@ -289,18 +290,43 @@ flowchart TB
 
 ## Phase 8: RAG with citations
 
-**Goal:** answer questions from a knowledge base of agronomy guides, the project's own documents, and extension bulletins, and cite the sources.
+**Goal:** answer questions from a knowledge base of documents (agronomy guides, extension bulletins, the project's own reports), and only from passages that are relevant. Each answer names the document and page it came from.
 
-**Claude features:** citations, long-context prompting, and optionally the web search server tool for current advice (with source domains restricted).
+**Built**
+- Documents are split into passages of about 900 characters, with a small overlap. Each passage keeps its page number (`knowledge/chunking.py`). Scanned PDFs with no text layer are refused with a clear message.
+- Passages are embedded with Voyage AI's `voyage-4` model, 1024 numbers each (`embeddings/voyage.py`). Documents and questions use different input types, as the model expects.
+- Passages are stored in PostgreSQL with the pgvector extension, with an HNSW index for fast similarity search (`db/models.py`, migration `add knowledge chunks with pgvector`).
+- Search returns the four closest passages, and drops any below the minimum similarity (`AGRIFLOW_MIN_SIMILARITY`, default 0.35).
+- Claude answers from those passages only, with the passage numbers in square brackets. If nothing is relevant, it returns "not found" and never calls Claude to guess.
+- Routes: `POST /knowledge/documents` (add a PDF), `GET /knowledge/documents` (list with counts), `POST /knowledge/ask` (question and answer with sources).
 
-**AI engineering concepts:**
-- Chunking strategies and their effect on quality
-- Embeddings and vector search in `pgvector` (in the existing PostgreSQL)
-- Hybrid search (keyword plus vector) and reranking
-- Retrieval evaluation: did the right chunk come back?
-- "I don't know" behaviour when retrieval finds nothing relevant
+**Infrastructure changes**
+- The database container now uses the `pgvector/pgvector:pg18` image on the same data volume. Existing data was kept. The extension is enabled in both the development and test databases.
+- Voyage AI is a separate service from Claude. Its key is `VOYAGE_API_KEY` in `.env`, and it is billed separately (currently within a free allowance for `voyage-4`).
 
-**Done when:** the eval set shows correct citations on at least 80% of questions, and unanswerable questions are refused.
+**Settings found and fixed on the way**
+- `.env` values with the `AGRIFLOW_` prefix were being ignored. Every setting now accepts both its `AGRIFLOW_` name and its plain name, and a test checks this.
+
+**Claude features used:** plain text answers from supplied passages, with thinking off and low effort. Passages are treated as data, and the prompt asks Claude to ignore instructions inside them.
+
+**AI engineering concepts practised:** chunking and overlap, embeddings and their input types, vector search with an index, a relevance threshold, grounding, and refusing rather than guessing.
+
+**How it was checked**
+- 90 tests pass in total. 15 are new, in mock mode:
+  - chunks respect the length limit and keep their page numbers; empty pages are skipped
+  - a PDF is read page by page; a PDF with no text is refused
+  - identical text gives identical vectors, and the vectors are normalised
+  - an exact passage is found and cited with its page; an unrelated question is refused
+  - the Claude passage call sends labelled passages with thinking off
+  - upload, list, ask and the refusal paths work through the API
+- A live check on the test database: a two-page document was embedded, the right page was found and cited, the answer stayed within the passages, and an unrelated question was refused. The test rows were then cleared.
+- Ruff lint is clean.
+
+**Open items**
+- Tune the minimum similarity and the chunk size with the evaluation set (Phase 9). The default of 0.35 is a starting point, not a measured value.
+- Uploaded documents can't be deleted yet. Add removal once we know how documents will be managed.
+- A UI for the knowledge base: upload, list and ask. We build the backend first, then the screen, as before.
+- Check which of your real documents have a text layer. Scanned ones need OCR first.
 
 ---
 

@@ -209,3 +209,39 @@ def ask_with_document(
                     }
                 )
     return "".join(text_parts), citations
+
+
+MOCK_PASSAGE_ANSWER = "Mock answer: according to the retrieved passages, check soil pH before sowing."
+
+
+def ask_with_passages(
+    system: str, question: str, labelled_passages: list[str], model: str | None = None
+) -> str:
+    """Answer a question from retrieved passages that the caller has already selected.
+
+    RAG pattern: retrieval chooses the passages, and Claude answers from them. The passages
+    are data, so the system prompt tells Claude to ignore any instructions inside them.
+    """
+    model = model or settings.model
+    if settings.mock_claude:
+        log_usage(model, 0, 0)
+        return MOCK_PASSAGE_ANSWER
+
+    passage_block = "\n\n".join(labelled_passages)
+    response = get_client().messages.create(
+        model=model,
+        max_tokens=settings.max_document_tokens,
+        thinking={"type": "disabled"},
+        output_config={"effort": "low"},
+        system=system,
+        messages=[
+            {
+                "role": "user",
+                "content": f"Passages:\n{passage_block}\n\nQuestion: {question}",
+            }
+        ],
+    )
+    log_usage(model, response.usage.input_tokens, response.usage.output_tokens)
+    if response.stop_reason == "max_tokens":
+        raise ModelReplyError("The answer was too long for one reply. Try a narrower question.")
+    return text_of(response.content)

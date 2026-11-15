@@ -1,6 +1,6 @@
 # AGRIFLOW-AI Architecture
 
-> Living document. Updated at the end of every phase. Last updated: **Phase 7**.
+> Living document. Updated at the end of every phase. Last updated: **Phase 8**.
 > Legend: green = built, grey dashed = planned.
 
 ## 1. What the system does
@@ -38,6 +38,8 @@ Built so far: the database, the domain, the repositories, the services, the API,
 | Claude | `src/agriflow/claude/` | The only Anthropic SDK client | All model calls go through here |
 | Agents | `src/agriflow/agents/` | Structured output models, read-only tools, the bounded tool loop | Uses Claude through the Claude layer |
 | Documents | `src/agriflow/documents/` | Upload checks and schemas for photos and PDFs | Checks file contents before anything reaches Claude |
+| Knowledge | `src/agriflow/knowledge/` | Passages with page numbers, and response shapes for answers | Keeps page numbers so citations work |
+| Embeddings | `src/agriflow/embeddings/` | The only Voyage AI client | Same model for documents and questions |
 | UI | `frontend/` | React screens (minimal chat in Phase 5) | Never calls Anthropic directly |
 
 ## 4. Data model (built in Phase 2)
@@ -323,6 +325,45 @@ flowchart TB
 | Check each tool call and run it | Our code |
 | Read the data | Our code, from PostgreSQL |
 | Count rounds and stop at the limit | Our code |
+
+### 10.5 Knowledge base question (RAG, Phase 8)
+
+Two outside services take part: Voyage AI turns text into numbers for search, and Claude writes the answer from the passages found. Our code decides which passages are relevant enough, and refuses when none are.
+
+```mermaid
+flowchart TB
+    user([Farmer asks a question]) --> ui[Knowledge screen]
+    ui -->|POST question| route[API route]
+    route --> embed_q[Embed the question<br/>Voyage AI, query type]
+    embed_q --> search[Vector search in PostgreSQL<br/>closest four passages with an index]
+    search --> threshold{Similar enough?<br/>min similarity}
+    threshold -->|no passage| refuse[Answer: not in the knowledge base<br/>no model call]
+    threshold -->|yes| claude{{Claude Haiku 5.5<br/>answers from the passages only<br/>and names the passage numbers}}
+    claude --> out[KnowledgeAnswer with sources:<br/>document, page, quoted text]
+    refuse --> show[Show answer and sources]
+    out --> show
+
+    subgraph ingest[Adding a document, done once]
+        pdf([PDF upload]) --> read[Read the text layer page by page]
+        read --> cut[Cut into passages of about 900 characters<br/>keep the page number]
+        cut --> embed_d[Embed each passage<br/>Voyage AI, document type]
+        embed_d --> store[(Store text and vector<br/>in PostgreSQL)]
+    end
+
+    classDef claude fill:#ede7f6,stroke:#5e35b1,color:#000
+    classDef voyage fill:#e0f2f1,stroke:#00695c,color:#000
+    class claude claude
+    class embed_q,embed_d voyage
+```
+
+| Step | Who does it |
+|---|---|
+| Read and cut the document into passages | Our code |
+| Turn text into vectors for search | Voyage AI (`voyage-4`) |
+| Find the closest passages | PostgreSQL with pgvector |
+| Decide that nothing relevant was found | Our code, using the threshold |
+| Write the answer from the passages | Claude |
+| Attach the document and page to each source | Our code |
 
 ## 11. The agents folder
 

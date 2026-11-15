@@ -1,25 +1,60 @@
-"""Central settings. All model IDs and limits come from here (see CLAUDE.md)."""
+"""Central settings. All model IDs and limits come from here (see CLAUDE.md).
+
+Each setting accepts two names in .env: the AGRIFLOW_ name we document in .env.example,
+and the plain field name. Without the AGRIFLOW_ names, values in .env are silently ignored.
+"""
 
 from functools import lru_cache
 
+from pydantic import AliasChoices, Field
 from pydantic_settings import BaseSettings, SettingsConfigDict
+
+
+def _names(env_name: str, field_name: str) -> AliasChoices:
+    return AliasChoices(env_name, field_name)
 
 
 class Settings(BaseSettings):
     model_config = SettingsConfigDict(env_file=".env", extra="ignore")
 
-    anthropic_api_key: str = ""
-    model: str = "claude-haiku-5-5"
-    orchestrator_model: str = "claude-haiku-5-5"
-    mock_claude: bool = False
-    max_output_tokens: int = 512
+    anthropic_api_key: str = Field(default="", validation_alias=_names("ANTHROPIC_API_KEY", "anthropic_api_key"))
+    model: str = Field(default="claude-haiku-5-5", validation_alias=_names("AGRIFLOW_MODEL", "model"))
+    orchestrator_model: str = Field(
+        default="claude-haiku-5-5",
+        validation_alias=_names("AGRIFLOW_ORCHESTRATOR_MODEL", "orchestrator_model"),
+    )
+    mock_claude: bool = Field(default=False, validation_alias=_names("AGRIFLOW_MOCK_CLAUDE", "mock_claude"))
+    max_output_tokens: int = Field(
+        default=512, validation_alias=_names("AGRIFLOW_MAX_OUTPUT_TOKENS", "max_output_tokens")
+    )
     # Structured answers are JSON; a cut-off JSON reply cannot be parsed, so they get more room.
-    max_structured_tokens: int = 1500
+    max_structured_tokens: int = Field(
+        default=1500, validation_alias=_names("AGRIFLOW_MAX_STRUCTURED_TOKENS", "max_structured_tokens")
+    )
     # Document answers can list several fields, so they need more room than chat.
-    max_document_tokens: int = 1500
+    max_document_tokens: int = Field(
+        default=1500, validation_alias=_names("AGRIFLOW_MAX_DOCUMENT_TOKENS", "max_document_tokens")
+    )
     # Hard cap on tool-use rounds per question, to bound cost and runaway loops.
-    max_tool_rounds: int = 5
-    database_url: str = "postgresql+psycopg://agriflow:agriflow@127.0.0.1:5433/agriflow"
+    max_tool_rounds: int = Field(default=5, validation_alias=_names("AGRIFLOW_MAX_TOOL_ROUNDS", "max_tool_rounds"))
+    database_url: str = Field(
+        default="postgresql+psycopg://agriflow:agriflow@127.0.0.1:5433/agriflow",
+        validation_alias=_names("DATABASE_URL", "database_url"),
+    )
+
+    # Phase 8: embeddings from Voyage AI (a separate service from Claude).
+    voyage_api_key: str = Field(default="", validation_alias=_names("VOYAGE_API_KEY", "voyage_api_key"))
+    embedding_model: str = Field(
+        default="voyage-4", validation_alias=_names("AGRIFLOW_EMBEDDING_MODEL", "embedding_model")
+    )
+    # Must match the model's output size. voyage-4 returns 1024 numbers per passage.
+    embedding_dimensions: int = 1024
+    # Passages are cut to about this many characters, with a small overlap between neighbours.
+    chunk_chars: int = Field(default=900, validation_alias=_names("AGRIFLOW_CHUNK_CHARS", "chunk_chars"))
+    # Passages scoring below this similarity are treated as not relevant. Tune with evals (Phase 9).
+    min_similarity: float = Field(
+        default=0.35, validation_alias=_names("AGRIFLOW_MIN_SIMILARITY", "min_similarity")
+    )
 
 
 @lru_cache
