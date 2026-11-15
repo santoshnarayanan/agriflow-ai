@@ -11,9 +11,10 @@ An AI-powered agricultural intelligence platform, built as a hands-on project fo
 | 3 | Repository and service layer | Done |
 | 4 | API | Done |
 | 5 | Chat with streaming and minimal UI | Done |
-| 6 | Structured output and tools | In progress |
-| 7 | Vision and PDFs | In progress |
-| 8–22 | Vision, RAG, cost and evals, time-series, MCP, agents, feedback, guardrails, UI, deployment, events | Planned, see [docs/phases.md](docs/phases.md) |
+| 6 | Structured output and tools | Done |
+| 7 | Vision and PDFs | Done |
+| 8 | RAG with citations | In progress |
+| 9–22 | Vision, RAG, cost and evals, time-series, MCP, agents, feedback, guardrails, UI, deployment, events | Planned, see [docs/phases.md](docs/phases.md) |
 
 ## Documentation
 

@@ -23,6 +23,7 @@ Full vision: `project-knowledge/Project Envison.txt`. Background documents are i
 ## Claude usage rules (cost and exam discipline)
 1. Default model is `claude-haiku-5-5`. Switch the orchestrator to `claude-sonnet-5-5` only when a task needs stronger reasoning. Opus is not used at runtime.
 2. Every model call goes through `agriflow.claude.client` so usage and cost get logged. Do not create `Anthropic()` clients elsewhere.
+2a. Embeddings (Voyage AI, a separate service from Claude) go only through `agriflow.embeddings.voyage`. Do not create `voyageai.Client` elsewhere. The model used for documents and questions must be the same.
 3. Read the model ID and token limits from `agriflow.config`. Do not hardcode model strings in feature code.
 4. Tests use mock mode (`AGRIFLOW_MOCK_CLAUDE=true`) and never spend credits.
 5. Set `max_tokens` explicitly on every request. Cap output with `AGRIFLOW_MAX_OUTPUT_TOKENS`.
@@ -52,8 +53,8 @@ Use `127.0.0.1`, not `localhost`. On Windows, `localhost` adds about ten seconds
 4. API (done)
 5. Chat with streaming and minimal React UI (done)
 6. Structured output and tools (done)
-7. Vision and PDFs (current, branch feature/phase-7-vision-pdf)
-8. RAG with citations
+7. Vision and PDFs (done)
+8. RAG with citations (current, branch feature/phase-8-rag)
 9. Cost, caching, Batches and evals
 10. Time-series data (TimescaleDB) and forecasting
 11. MCP server
