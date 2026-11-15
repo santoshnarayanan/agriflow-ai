@@ -24,7 +24,9 @@ class FarmAgent:
     def answer(self, question: str, farm_id: UUID | None = None) -> AgentAnswer:
         system = AGRONOMIST_RULES + (
             "\n\nYou can look up the user's data with the tools. "
-            "Call a tool whenever you need a fact, rather than guessing."
+            "Call a tool whenever you need a fact, rather than guessing. "
+            "For general farming guidance, use search_knowledge, and cite the document and page "
+            "of any passage you rely on. If it finds nothing, say the documents do not cover it."
         )
         if farm_id is not None:
             system += f"\nThe user is asking about the farm with id {farm_id}."

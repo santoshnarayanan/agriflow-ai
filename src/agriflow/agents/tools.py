@@ -1,22 +1,27 @@
-"""Tools Claude may call. All are read-only in Phase 6.
+"""Tools Claude may call. All are read-only.
 
 CCA topics: tool design (clear names and descriptions), strict schemas, and never trusting
 model-supplied input: every call is validated with Pydantic before it runs, and failures
 are returned to Claude as an error result instead of crashing the loop.
+
+Phase 8 added search_knowledge, which lets the assistant look up passages from the
+knowledge base and cite the document and page.
 """
 
 import json
 from typing import Any
 from uuid import UUID
 
-from pydantic import BaseModel, ConfigDict, ValidationError
+from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
 from agriflow.services.crop_service import CropService
 from agriflow.services.errors import BusinessRuleError, NotFoundError
 from agriflow.services.farm_service import FarmService
 from agriflow.services.field_service import FieldService
+from agriflow.services.knowledge_service import KnowledgeService
 
 MAX_ITEMS_PER_CALL = 20
+MAX_PASSAGE_CHARS = 600
 
 
 def _strict_object(properties: dict[str, Any]) -> dict[str, Any]:
@@ -59,6 +64,24 @@ TOOL_DEFINITIONS: list[dict[str, Any]] = [
             {"field_id": {"type": "string", "description": "The field's UUID."}}
         ),
     },
+    {
+        "name": "search_knowledge",
+        "description": (
+            "Search the agronomy knowledge base of uploaded documents for passages that answer a "
+            "question. Returns passages with their document title and page number. Use it for "
+            "general farming guidance (such as lime, fertiliser or pH advice), and cite the "
+            "document and page when you use it. Returns nothing when no passage is relevant."
+        ),
+        "strict": True,
+        "input_schema": _strict_object(
+            {
+                "question": {
+                    "type": "string",
+                    "description": "The question to search for, in plain words.",
+                }
+            }
+        ),
+    },
 ]
 
 
@@ -76,16 +99,29 @@ class _NoInput(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
 
+class _Question(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    question: str = Field(min_length=1, max_length=1000)
+
+
 class ToolExecutor:
-    def __init__(self, farms: FarmService, fields: FieldService, crops: CropService) -> None:
+    def __init__(
+        self,
+        farms: FarmService,
+        fields: FieldService,
+        crops: CropService,
+        knowledge: KnowledgeService | None = None,
+    ) -> None:
         self._farms = farms
         self._fields = fields
         self._crops = crops
+        self._knowledge = knowledge
         self._handlers = {
             "list_farms": (_NoInput, self._list_farms),
             "get_farm": (_FarmId, self._get_farm),
             "list_fields": (_FarmId, self._list_fields),
             "list_crops": (_FieldId, self._list_crops),
+            "search_knowledge": (_Question, self._search_knowledge),
         }
 
     def run(self, name: str, raw_input: dict[str, Any]) -> tuple[str, bool]:
@@ -117,3 +153,22 @@ class ToolExecutor:
     def _list_crops(self, args: _FieldId) -> list[dict]:
         crops = self._crops.list_for_field(args.field_id)[:MAX_ITEMS_PER_CALL]
         return [c.model_dump(mode="json") for c in crops]
+
+    def _search_knowledge(self, args: _Question) -> dict:
+        if self._knowledge is None:
+            raise BusinessRuleError("The knowledge base is not available right now.")
+        hits = self._knowledge.search(args.question)
+        if not hits:
+            # An empty result is not an error: Claude should say the documents do not cover it.
+            return {"passages": [], "note": "No relevant passage was found in the knowledge base."}
+        return {
+            "passages": [
+                {
+                    "document": h.document_title,
+                    "page": h.page,
+                    "text": h.text[:MAX_PASSAGE_CHARS],
+                    "similarity": round(h.similarity, 3),
+                }
+                for h in hits
+            ]
+        }

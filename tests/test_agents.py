@@ -242,3 +242,73 @@ def test_cut_off_reply_returns_502_not_500(client, monkeypatch):
     response = client.post(f"/fields/{field['id']}/recommendation")
     assert response.status_code == 502
     assert "cut short" in response.json()["detail"]
+
+
+# --- Knowledge search tool (Phase 8) ------------------------------------
+
+class _FakeKnowledge:
+    def __init__(self, hits):
+        self._hits = hits
+
+    def search(self, question, limit=4):
+        return self._hits
+
+
+def test_search_knowledge_returns_passages_with_document_and_page(services):
+    from uuid import uuid4
+
+    from agriflow.domain.knowledge import SearchHit
+
+    hit = SearchHit(
+        id=uuid4(), document_title="Kentucky wheat guide", page=3,
+        text="Apply lime when soil pH is low.", similarity=0.82,
+    )
+    executor = ToolExecutor(*services, knowledge=_FakeKnowledge([hit]))
+    output, is_error = executor.run("search_knowledge", {"question": "When to apply lime?"})
+
+    assert is_error is False
+    assert "Kentucky wheat guide" in output
+    assert '"page": 3' in output
+
+
+def test_search_knowledge_with_no_match_is_not_an_error(services):
+    executor = ToolExecutor(*services, knowledge=_FakeKnowledge([]))
+    output, is_error = executor.run("search_knowledge", {"question": "Rainfall forecast?"})
+
+    assert is_error is False
+    assert "No relevant passage" in output
+
+
+def test_search_knowledge_without_a_knowledge_base_is_an_error_result(services):
+    executor = ToolExecutor(*services)
+    _, is_error = executor.run("search_knowledge", {"question": "Anything?"})
+    assert is_error is True
+
+
+def test_search_knowledge_rejects_extra_input(services):
+    executor = ToolExecutor(*services, knowledge=_FakeKnowledge([]))
+    _, is_error = executor.run("search_knowledge", {"question": "x", "limit": 100})
+    assert is_error is True
+
+
+def test_assistant_calls_turn_thinking_off_and_use_the_agent_limit(monkeypatch):
+    from agriflow.claude import client as claude_client
+
+    monkeypatch.setattr(settings, "mock_claude", False)
+    sent = {}
+
+    class FakeMessages:
+        def create(self, **kwargs):
+            sent.update(kwargs)
+            return SimpleNamespace(
+                content=[SimpleNamespace(type="text", text="ok")],
+                stop_reason="end_turn",
+                usage=SimpleNamespace(input_tokens=1, output_tokens=1),
+            )
+
+    monkeypatch.setattr(claude_client, "get_client", lambda: SimpleNamespace(messages=FakeMessages()))
+    claude_client.create_message("sys", [{"role": "user", "content": "hi"}], tools=TOOL_DEFINITIONS)
+
+    assert sent["thinking"] == {"type": "disabled"}
+    assert sent["output_config"] == {"effort": "low"}
+    assert sent["max_tokens"] == settings.max_agent_tokens

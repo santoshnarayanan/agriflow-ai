@@ -133,9 +133,13 @@ def create_message(
         log_usage(model, 0, 0)
         return mock_message(MOCK_REPLY)
 
+    # Thinking is off and effort is low: hidden reasoning used the output budget and cut
+    # answers short. Tool decisions are simple enough for low effort.
     kwargs: dict[str, Any] = {
         "model": model,
-        "max_tokens": settings.max_output_tokens,
+        "max_tokens": settings.max_agent_tokens,
+        "thinking": {"type": "disabled"},
+        "output_config": {"effort": "low"},
         "system": system,
         "messages": messages,
     }
