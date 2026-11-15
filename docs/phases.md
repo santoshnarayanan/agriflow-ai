@@ -1,32 +1,47 @@
 # AGRIFLOW-AI Phases
 
-> One section per phase: what it aimed to do, what was built, and how it was checked.
+> One section per phase: what it aims to do, what was built, and how it was checked.
 > Status: **Done**, **In progress**, or **Planned**.
+> Each planned phase lists the Claude features and AI engineering concepts it teaches, so the project doubles as CCA exam practice.
 
 ## 1. Roadmap
 
 ```mermaid
-flowchart LR
-    p1[1 Scaffold<br/>and first call] --> p2[2 Database<br/>and domain]
-    p2 --> p3[3 Repository<br/>and service]
-    p3 --> p4[4 API]
-    p4 --> p5[5 Chat with<br/>streaming]
-    p5 --> p6[6 Structured output<br/>and tools]
-    p6 --> p7[7 Vision<br/>and PDFs]
-    p7 --> p8[8 Caching<br/>and batches]
-    p8 --> p9[9 MCP server]
-    p9 --> p10[10 Multi-agent<br/>orchestrator]
-    p10 --> p11[11 React UI<br/>and security]
+flowchart TB
+    subgraph foundation[Foundation - done]
+        p1[1 Scaffold] --> p2[2 Database] --> p3[3 Repositories] --> p4[4 API]
+        p4 --> p5[5 Chat and UI] --> p6[6 Structured output and tools]
+    end
+    subgraph claude[Claude features]
+        p7[7 Vision and PDFs] --> p8[8 RAG with citations]
+        p8 --> p9[9 Cost, caching and evals]
+        p9 --> p11[11 MCP server]
+        p11 --> p12[12 Multi-agent orchestrator]
+        p12 --> p13[13 Feedback and adaptive ranking]
+    end
+    subgraph platform[AI engineering and data]
+        p10[10 Time-series data and forecasting]
+        p14[14 Guardrails and approvals]
+        p15[15 Observability and cost]
+        p16[16 Open-source models]
+        p17[17 Computer vision model]
+    end
+    subgraph product[Product and deployment]
+        p18[18 Full UI and security] --> p19[19 Containers and Kubernetes]
+        p19 --> p20[20 Events with Redpanda]
+        p20 --> p21[21 Durable workflows]
+        p21 --> p22[22 Platform gateway GaaS]
+    end
+    p6 --> p7
+    p9 --> p10
+    p13 --> p14
+    p15 --> p16
+    p13 --> p18
 
     classDef done fill:#c8e6c9,stroke:#2e7d32,color:#000
-    classDef wip fill:#fff9c4,stroke:#f9a825,color:#000
     classDef planned fill:#f5f5f5,stroke:#9e9e9e,stroke-dasharray:5 5,color:#555
-    class p1,p2 done
-    class p3 done
-    class p4 done
-    class p5 done
-    class p6 wip
-    class p7,p8,p9,p10,p11 planned
+    class p1,p2,p3,p4,p5,p6 done
+    class p7,p8,p9,p10,p11,p12,p13,p14,p15,p16,p17,p18,p19,p20,p21,p22 planned
 ```
 
 ## 2. Summary
@@ -37,13 +52,24 @@ flowchart LR
 | 2 | Database and domain | Farm, Field, Crop stored in PostgreSQL | Done | `phase-2-domain-db` |
 | 3 | Repository and service | Clean data access and business rules | Done | `feature/phase-3-repo-service` |
 | 4 | API | FastAPI routes for farms, fields, crops | Done | `feature/phase-4-api` |
-| 5 | Chat with streaming and minimal UI | Agronomist assistant that answers as it types, with a first React screen | Done | `feature/phase-5-chat` |
-| 6 | Structured output and tools | Typed recommendations, and an assistant that looks up farm data with tools | In progress | `feature/phase-6-tools` |
-| 7 | Vision and PDFs | Diagnose disease photos, read soil reports | Planned | |
-| 8 | Caching and batches | Lower cost for repeated and bulk calls | Planned | |
-| 9 | MCP server | Expose farm data to Claude Desktop | Planned | |
-| 10 | Multi-agent orchestrator | Soil, weather and disease agents under one coordinator | Planned | |
-| 11 | React UI and security | Login, dashboards, secure cookies | Planned | |
+| 5 | Chat and minimal UI | Streaming agronomist chat with a first React screen | Done | `feature/phase-5-chat` |
+| 6 | Structured output and tools | Typed recommendations; assistant that looks up farm data | Done | `feature/phase-6-tools` |
+| 7 | Vision and PDFs | Diagnose photos, read soil reports, cite the source | Planned | |
+| 8 | RAG with citations | Answers grounded in a knowledge base, with sources | Planned | |
+| 9 | Cost, caching and evals | Prompt caching, Batches, token budgets, an evaluation gate | Planned | |
+| 10 | Time-series data and forecasting | TimescaleDB, sensor and weather tools, a forecasting baseline | Planned | |
+| 11 | MCP server | Farm data available to Claude Desktop and other MCP clients | Planned | |
+| 12 | Multi-agent orchestrator | Soil, weather and disease agents under one coordinator | Planned | |
+| 13 | Feedback and adaptive ranking | Learn from accept and reject decisions | Planned | |
+| 14 | Guardrails and approvals | Human sign-off for actions; prompt-injection and safety checks | Planned | |
+| 15 | Observability and cost | Tracing, per-feature cost, dashboards | Planned | |
+| 16 | Open-source models | Local models in Podman, compared with Claude on the same evals | Planned | |
+| 17 | Computer vision model | A dedicated disease-detection model, compared with Claude vision | Planned | |
+| 18 | Full UI and security | Design system, login, roles, secure cookies | Planned | |
+| 19 | Containers and Kubernetes | Pods and Kubernetes on Podman | Planned | |
+| 20 | Events with Redpanda | Domain events and downstream consumers | Planned | |
+| 21 | Durable workflows | Temporal for long, retried jobs | Planned | |
+| 22 | Platform gateway (GaaS) | One governed entry point for all generative features | Planned | |
 
 ---
 
@@ -215,55 +241,249 @@ flowchart LR
 
 **Open items**
 - Live check: a real recommendation and a tool-using question, each costing a fraction of a rupee.
-- Soil, weather and alert tools, once their tables exist.
+- Soil, weather and alert tools arrive in Phase 10, once the time-series tables exist.
 - A UI for recommendations. We agreed to build the backend first and then the UI, so this follows once you confirm the backend.
 
 ## Phase 7: Vision and PDFs
 
-**Goal:** diagnose disease from photos and read soil reports.
+**Goal:** diagnose crop problems from photos, and read soil reports with citations.
 
-**Plan**
-- Image input for disease diagnosis
-- PDF input for soil reports, using the Files API and citations
+**Claude features:** image input, PDF documents (base64 and the Files API), citations on document blocks, token counting for large files.
 
----
+**AI engineering concepts:** input size limits, file-type validation, and treating document text as data, not instructions (prompt-injection awareness).
 
-## Phase 8: Caching and batches
+**Done when:** a photo and a PDF both produce an answer that quotes the page it came from.
 
-**Goal:** lower the cost of repeated and bulk work.
-
-**Plan**
-- Prompt caching for the long agronomy prompt
-- Message Batches for nightly risk scoring (50% cheaper)
+**Evaluation:** the first eval set is created here: 10 to 20 labelled photos and reports, with expected answers.
 
 ---
 
-## Phase 9: MCP server
+## Phase 8: RAG with citations
 
-**Goal:** let Claude Desktop read farm data.
+**Goal:** answer questions from a knowledge base of agronomy guides, the project's own documents, and extension bulletins, and cite the sources.
 
-**Plan**
-- MCP server exposing farm and field read tools
+**Claude features:** citations, long-context prompting, and optionally the web search server tool for current advice (with source domains restricted).
 
----
+**AI engineering concepts:**
+- Chunking strategies and their effect on quality
+- Embeddings and vector search in `pgvector` (in the existing PostgreSQL)
+- Hybrid search (keyword plus vector) and reranking
+- Retrieval evaluation: did the right chunk come back?
+- "I don't know" behaviour when retrieval finds nothing relevant
 
-## Phase 10: Multi-agent orchestrator
-
-**Goal:** soil, weather and disease agents under one coordinator.
-
-**Plan**
-- Specialist agents, each with one job
-- Orchestrator on `claude-sonnet-5-5`
-- Graceful fallback when an agent fails
+**Done when:** the eval set shows correct citations on at least 80% of questions, and unanswerable questions are refused.
 
 ---
 
-## Phase 11: React UI and security
+## Phase 9: Cost, caching and evals
 
-**Goal:** a secure web app for farms, fields, crops and recommendations.
+**Goal:** make the system cheap and measurable before it grows further.
 
-**Plan**
-- React + TypeScript + Vite, TanStack Router and Query, Tailwind and shadcn/ui
-- Login with httpOnly cookies, CSRF protection, strict Content Security Policy
-- Role-based screens, enforced again by the API
+**Claude features:** prompt caching (the long agronomist rules and tool list), Message Batches for bulk work, token counting, `effort` settings per task, the Models API for capability checks, and context editing or compaction for long chats.
+
+**AI engineering concepts:**
+- Cost per completed task, not per request
+- An evaluation harness: graders, pass criteria, and LLM-as-judge with spot checks
+- Regression gate: no release that drops the eval score
+- Prompt versioning, so every change can be compared with the last
+
+**Done when:** repeated requests show cache hits, a nightly batch scores all fields at half price, and the eval gate runs on every change.
+
+---
+
+## Phase 10: Time-series data and forecasting
+
+**Goal:** store sensor, weather and irrigation readings in TimescaleDB, and give the agents soil and weather tools.
+
+**Claude features:** new read-only tools (`get_soil_moisture`, `get_weather`), with the code execution server tool for simple statistics on the readings.
+
+**AI engineering concepts:**
+- Hypertables, compression and retention policies, continuous aggregates
+- A classical forecasting baseline (for example, a simple seasonal model) to compare with Claude's reasoning
+- Separation of ML predictions from LLM explanations
+
+**Done when:** a question about soil moisture uses real readings from the last 7 days, and the forecast beats a naive baseline on held-out data.
+
+---
+
+## Phase 11: MCP server
+
+**Goal:** expose the farm data and tools through the Model Context Protocol, so Claude Desktop and other clients can use them.
+
+**Claude features:** MCP tools and resources, client configuration, and the exam topic of tool design for MCP.
+
+**AI engineering concepts:** least-privilege tool scopes, clear tool descriptions, input validation on every tool, and an MCP inspector for testing.
+
+**Done when:** Claude Desktop can list fields and answer a question using the MCP server, with read-only scope.
+
+---
+
+## Phase 12: Multi-agent orchestrator
+
+**Goal:** three specialist agents (soil, weather, disease) under one coordinator, with graceful failure.
+
+**Claude features:** subagent patterns, a coordinator on `claude-sonnet-5-5`, specialists on Haiku, and a comparison with Managed Agents and the Claude Agent SDK, which are separate products.
+
+**AI engineering concepts:**
+- Each agent has one job and one tool set
+- Failure isolation: if one agent fails, the others still answer, and the user is told what is missing
+- Cost budget per run and a maximum number of hand-offs
+
+**Done when:** an agent can be switched off and the coordinator still returns a useful answer, saying what is missing.
+
+---
+
+## Phase 13: Feedback and adaptive ranking
+
+**Goal:** learn from what farmers accept or reject.
+
+**Claude features:** the memory tool (`memory_20250818`) for per-farm preferences, and few-shot examples drawn from accepted recommendations.
+
+**AI engineering concepts:**
+- Store every accept or reject as a labelled outcome
+- A contextual bandit to choose which recommendation to show first (a practical form of reinforcement learning; we do not train model weights)
+- Adjust the scores of rejected options and raise accepted ones, as in the interview example
+- Measure the effect with a held-out group, not by feel
+
+**Done when:** the ranking changes after feedback, and the eval set confirms the change is an improvement.
+
+---
+
+## Phase 14: Guardrails and approvals
+
+**Goal:** no agent action happens without a human decision where it matters.
+
+**Claude features:** the `refusal` stop reason, safety categories, and fallback behaviour.
+
+**AI engineering concepts:**
+- Human-in-the-loop approval for any action that changes data
+- Prompt-injection defences: untrusted text from documents and sensors is never treated as instructions
+- PII handling and redaction in logs
+- Rate limits per user and per farm
+
+**Done when:** an agent that tries to create an alert without approval is stopped, and the attempt is logged.
+
+---
+
+## Phase 15: Observability and cost
+
+**Goal:** see what every request did, and what it cost.
+
+**Claude features:** the Usage and Cost Analytics API, and the cache diagnostics header.
+
+**AI engineering concepts:** OpenTelemetry traces for each model call and tool call, latency and token dashboards, cost per feature and per farm, and alerts when cost or error rates go up.
+
+**Done when:** one question produces a trace that shows each model call, each tool call, and the cost.
+
+---
+
+## Phase 16: Open-source models
+
+**Goal:** run a local model in Podman, and compare it with Claude on the same evals.
+
+**Claude features:** none directly. This phase is about knowing when Claude is the right choice.
+
+**AI engineering concepts:** model routing (cheap local model for simple tasks, Claude for hard ones), quality and cost trade-offs, and fine-tuning. I'm not certain which fine-tuning options are open to you for Claude, so check current availability before planning that part.
+
+**Done when:** the eval report shows which tasks the local model can handle, and routing sends those tasks to it.
+
+---
+
+## Phase 17: Computer vision model
+
+**Goal:** a dedicated image model for disease detection.
+
+**Claude features:** Claude vision as the comparison baseline.
+
+**AI engineering concepts:** dataset labelling, train and test splits, precision and recall, and comparing a specialist model with a general one on the same photos.
+
+**Done when:** the report shows where each approach is better, and the system uses the better one for each case.
+
+---
+
+## Phase 18: Full UI and security
+
+**Goal:** a complete web app: farms, fields, crops, dashboards, recommendations and chat.
+
+**Claude features:** none new. The UI shows Claude's output safely.
+
+**Work:**
+- Design step first: wireframes in `docs/architecture.md`, then design tokens (colour, spacing, type), then components
+- React, TypeScript, Vite, TanStack Router and Query, Tailwind with shadcn/ui
+- Login with httpOnly cookies, CSRF protection, a strict Content Security Policy, role-based screens enforced by the API
+- Accessibility: keyboard navigation, contrast, screen-reader labels
 - Playwright end-to-end tests
+
+**Done when:** a new user can sign in, create a farm, ask the assistant, and approve a recommendation.
+
+---
+
+## Phase 19: Containers and Kubernetes
+
+**Goal:** run the whole system as pods, on Podman and then on Kubernetes.
+
+**Work:**
+- Images for the API and the UI, and the database in the same compose file
+- `podman kube generate` turns running containers into Kubernetes YAML; `podman kube play` runs it
+- Kubernetes Secrets replace `.env`; the database gets persistent storage
+- Health checks use `/health`; resource limits set
+
+**Done when:** the system runs from the Kubernetes YAML, and survives a pod restart.
+
+---
+
+## Phase 20: Events with Redpanda
+
+**Goal:** tell other systems what happened, without them asking.
+
+**Work:**
+- Domain events (`FarmCreated`, `RecommendationCreated`, `AlertRaised`, and so on)
+- The outbox pattern: each event is written in the same transaction as the change, then a relay publishes it
+- Redpanda in Podman, with the first consumer: alert notifications
+
+**Done when:** an alert reaches a notifier that was added without changing the API code.
+
+---
+
+## Phase 21: Durable workflows
+
+**Goal:** long, retried jobs that survive restarts.
+
+**Work:** Temporal workflows for nightly risk scoring and the batch jobs from Phase 9. Retries with limits, timeouts, and a visible history of each run.
+
+**Done when:** a job that fails midway resumes from the last step after a restart.
+
+---
+
+## Phase 22: Platform gateway (GaaS)
+
+**Goal:** one governed entry point for every generative feature.
+
+**Work:** quotas per farm, usage logging, model routing, guardrails from Phase 14 applied once, and MCP clients calling the same gateway.
+
+**Done when:** every feature in the app goes through the gateway, and its usage is visible in one place.
+
+---
+
+## Cross-cutting from Phase 7 onward
+
+- **Evaluation:** each phase adds cases to the eval set, and the gate from Phase 9 applies to every later change.
+- **Claude Code setup:** hooks (for example, running tests after each edit) and a subagent for code review are added alongside Phase 9.
+- **Documentation:** each phase updates this file and `docs/architecture.md`. The other markdown files change only when a rule, a command or the status changes.
+
+## Exam topics mapped to phases
+
+| CCA topic | Where it is practised |
+|---|---|
+| Prompt engineering and system prompts | Phases 5, 9 |
+| Structured output and validation | Phase 6 |
+| Tool design and the agentic loop | Phases 6, 10, 12 |
+| MCP | Phase 11 |
+| Multi-agent architecture | Phase 12 |
+| Context management (trimming, compaction, memory) | Phases 5, 9, 13 |
+| Citations and retrieval | Phases 7, 8 |
+| Reliability and error handling | Phases 6, 12, 14 |
+| Cost and latency | Phases 9, 15 |
+| Evaluation | Phases 7, 9 |
+| Safety and human oversight | Phase 14 |
+| Production deployment | Phases 19, 20, 21 |

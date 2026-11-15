@@ -51,12 +51,25 @@ Use `127.0.0.1`, not `localhost`. On Windows, `localhost` adds about ten seconds
 3. Repository and service layer (done)
 4. API (done)
 5. Chat with streaming and minimal React UI (done)
-6. Structured output and tools (current, branch `feature/phase-6-tools`)
-7. Vision and PDF input
-8. Prompt caching and Batches
-9. MCP server
-10. Multi-agent orchestrator
-11. Full React UI with login and security
+6. Structured output and tools (done)
+7. Vision and PDFs (current)
+8. RAG with citations
+9. Cost, caching, Batches and evals
+10. Time-series data (TimescaleDB) and forecasting
+11. MCP server
+12. Multi-agent orchestrator
+13. Feedback and adaptive ranking
+14. Guardrails and approvals
+15. Observability and cost
+16. Open-source models
+17. Computer vision model
+18. Full React UI with login and security
+19. Containers and Kubernetes on Podman
+20. Events with Redpanda
+21. Durable workflows (Temporal)
+22. Platform gateway (GaaS)
+
+The full plan, with Claude features and AI engineering concepts per phase, is in `docs/phases.md`.
 
 ## Exam topics mapped to this project
 Track the CCA domains here as features are built: prompt engineering, tool design and MCP, context management, reliability and error handling, cost and latency, and multi-agent architecture. The skills in `.claude/skills/` hold the repeatable patterns.
