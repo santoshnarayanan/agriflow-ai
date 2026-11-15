@@ -13,6 +13,7 @@ from agriflow.api.routes.crops import crops_router, field_crops_router
 from agriflow.api.routes.documents import router as documents_router
 from agriflow.api.routes.farms import router as farms_router
 from agriflow.api.routes.fields import farm_fields_router, fields_router
+from agriflow.claude.client import ModelReplyError
 from agriflow.services.errors import BusinessRuleError, NotFoundError
 
 
@@ -39,6 +40,11 @@ def create_app() -> FastAPI:
     @app.exception_handler(BusinessRuleError)
     async def business_rule(_: Request, exc: BusinessRuleError) -> JSONResponse:
         return JSONResponse(status_code=422, content={"detail": str(exc)})
+
+    @app.exception_handler(ModelReplyError)
+    async def model_reply(_: Request, exc: ModelReplyError) -> JSONResponse:
+        # 502: the upstream model answered, but not usably. Ask the user to retry.
+        return JSONResponse(status_code=502, content={"detail": str(exc)})
 
     @app.get("/health", tags=["system"])
     def health() -> dict[str, str]:

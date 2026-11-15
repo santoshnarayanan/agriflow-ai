@@ -12,6 +12,10 @@ export default defineConfig({
     proxy: {
       "/chat": BACKEND,
       "/farms": BACKEND,
+      "/fields": BACKEND,
+      "/agent": BACKEND,
+      "/diagnoses": BACKEND,
+      "/soil-reports": BACKEND,
     },
   },
 });

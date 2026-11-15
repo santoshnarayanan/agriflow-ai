@@ -22,6 +22,10 @@ log = logging.getLogger("agriflow.claude")
 
 ModelT = TypeVar("ModelT", bound=BaseModel)
 
+
+class ModelReplyError(Exception):
+    """Claude's reply was unusable (cut off or in the wrong shape). Safe to show the user."""
+
 UNAVAILABLE_MESSAGE = "\n\n[The assistant is unavailable right now. Please try again shortly.]"
 
 # USD per 1M tokens (Anthropic first-party list prices). Check the pricing page if these change.
@@ -101,14 +105,17 @@ def parse_structured(
 
     response = get_client().messages.parse(
         model=model,
-        max_tokens=settings.max_output_tokens,
+        max_tokens=settings.max_structured_tokens,
         system=system,
         messages=messages,
         output_format=output_format,
     )
     log_usage(model, response.usage.input_tokens, response.usage.output_tokens)
+    if response.stop_reason == "max_tokens":
+        # A cut-off JSON reply cannot be trusted, so fail clearly instead of guessing.
+        raise ModelReplyError("The assistant's reply was cut short. Please try again.")
     if response.parsed_output is None:
-        raise ValueError("Claude's reply did not match the expected structure")
+        raise ModelReplyError("The assistant's reply did not match the expected structure.")
     return response.parsed_output
 
 
@@ -168,15 +175,23 @@ def ask_with_document(
         "title": title,
         "citations": {"enabled": True},
     }
+    # Thinking is off and effort is low: Haiku's hidden reasoning used the whole output
+    # budget on long reports, leaving no visible answer.
     response = get_client().messages.create(
         model=model,
-        max_tokens=settings.max_output_tokens,
+        max_tokens=settings.max_document_tokens,
+        thinking={"type": "disabled"},
+        output_config={"effort": "low"},
         system=system,
         messages=[
             {"role": "user", "content": [document, {"type": "text", "text": question}]}
         ],
     )
     log_usage(model, response.usage.input_tokens, response.usage.output_tokens)
+    if response.stop_reason == "max_tokens":
+        raise ModelReplyError(
+            "The answer was too long for one reply. Ask about one field or section at a time."
+        )
 
     text_parts: list[str] = []
     citations: list[dict] = []

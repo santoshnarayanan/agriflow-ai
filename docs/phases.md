@@ -243,13 +243,19 @@ flowchart TB
 **Open items**
 - Live check: a real recommendation and a tool-using question, each costing a fraction of a rupee.
 - Soil, weather and alert tools arrive in Phase 10, once the time-series tables exist.
-- A UI for recommendations. We agreed to build the backend first and then the UI, so this follows once you confirm the backend.
+- UI: built in Phase 7 (see below). Recommendations are on the Fields screen; the assistant is on the Assistant screen.
 
 ## Phase 7: Vision and PDFs
 
 **Goal:** diagnose crop problems from photos, and read soil reports with citations.
 
-**Built (backend)**
+**Built (backend and screens)**
+- Screens in the React app (`frontend/`), added to the navigation bar:
+  - **Fields:** choose a farm, add a field, and get a recommendation for each field
+  - **Assistant:** ask a question, see the answer and which tools it used
+  - **Photo check:** upload a photo, optionally tied to a field, and see the assessment with an expert notice
+  - **Soil report:** upload a PDF, ask a question, and see the answer with the quoted passages and page numbers
+- Upload size limits are also checked in the browser before sending, to give quick feedback.
 - `POST /diagnoses`: upload a crop photo (JPEG, PNG or WebP, up to 5 MB), optionally with a field id. Claude's vision returns a structured assessment: summary, likely issues, confidence, safe next steps, what the photo cannot show, and whether to seek an expert.
 - `POST /soil-reports/ask`: upload a PDF (up to 10 MB) and ask a question. The answer comes with page citations from Claude's citations feature.
 - `documents/validation.py`: uploads are checked by their contents (magic bytes), not by file name or declared type. Size is limited before the file is read fully into memory.
@@ -275,7 +281,9 @@ flowchart TB
 **Open items**
 - Live check: one photo and one report, each costing a fraction of a rupee.
 - Evaluation set: 10 to 20 labelled photos and reports, with expected answers, to start the gate in Phase 9.
-- A UI for uploads and answers. We build the backend first, then the screen, as before.
+- Live check in the browser: one photo, one report, one recommendation. Each costs a fraction of a rupee.
+- Found in live testing: Haiku's hidden reasoning used the whole output budget on a long report, so answers came back blank. Document questions now turn thinking off, use low effort, and get a larger limit (`AGRIFLOW_MAX_DOCUMENT_TOKENS`, default 1500). A cut-off answer shows a clear message.
+- Found in live testing: a scanned PDF gave no citations. Typed PDFs should cite pages; check this with one typed report before relying on citations.
 
 ---
 

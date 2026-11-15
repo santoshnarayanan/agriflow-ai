@@ -90,6 +90,7 @@ def test_diagnosis_sends_the_image_as_an_image_block(monkeypatch):
         def parse(self, **kwargs):
             sent.update(kwargs)
             return SimpleNamespace(
+                stop_reason="end_turn",
                 parsed_output=DiagnosisAssessment(
                     summary="s", likely_issues=[], confidence="low",
                     recommended_steps=[], photo_limitations=[], seek_expert=True,
@@ -152,7 +153,7 @@ def test_pdf_request_enables_citations_and_maps_page_locations(monkeypatch):
         def create(self, **kwargs):
             sent.update(kwargs)
             return SimpleNamespace(
-                content=[block], usage=SimpleNamespace(input_tokens=1, output_tokens=1)
+                content=[block], stop_reason="end_turn", usage=SimpleNamespace(input_tokens=1, output_tokens=1)
             )
 
     monkeypatch.setattr(claude_client, "get_client", lambda: SimpleNamespace(messages=FakeMessages()))
@@ -163,3 +164,38 @@ def test_pdf_request_enables_citations_and_maps_page_locations(monkeypatch):
     assert document["citations"] == {"enabled": True}
     assert answer == "The pH target is 6.5."
     assert citations == [{"quote": "pH should be 6.5", "document": "report.pdf", "page": 3}]
+
+
+def test_document_request_turns_thinking_off_and_uses_document_limit(monkeypatch):
+    monkeypatch.setattr(settings, "mock_claude", False)
+    sent = {}
+
+    block = SimpleNamespace(type="text", text="Nitrogen is 238 lb/ac.", citations=None)
+
+    class FakeMessages:
+        def create(self, **kwargs):
+            sent.update(kwargs)
+            return SimpleNamespace(
+                content=[block], stop_reason="end_turn",
+                usage=SimpleNamespace(input_tokens=1, output_tokens=1),
+            )
+
+    monkeypatch.setattr(claude_client, "get_client", lambda: SimpleNamespace(messages=FakeMessages()))
+    claude_client.ask_with_document("sys", "Nitrogen?", PDF, "report.pdf")
+    assert sent["thinking"] == {"type": "disabled"}
+    assert sent["max_tokens"] == settings.max_document_tokens
+
+
+def test_cut_off_document_answer_raises_a_clear_error(monkeypatch):
+    monkeypatch.setattr(settings, "mock_claude", False)
+
+    class FakeMessages:
+        def create(self, **kwargs):
+            return SimpleNamespace(
+                content=[], stop_reason="max_tokens",
+                usage=SimpleNamespace(input_tokens=1, output_tokens=1),
+            )
+
+    monkeypatch.setattr(claude_client, "get_client", lambda: SimpleNamespace(messages=FakeMessages()))
+    with pytest.raises(claude_client.ModelReplyError):
+        claude_client.ask_with_document("sys", "Nitrogen?", PDF, "report.pdf")

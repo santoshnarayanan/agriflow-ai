@@ -182,3 +182,63 @@ def test_recommendation_endpoint_returns_validated_structure(client):
 def test_recommendation_for_missing_field_returns_404(client):
     response = client.post(f"/fields/{uuid4()}/recommendation")
     assert response.status_code == 404
+
+
+# --- Incomplete structured replies --------------------------------------
+
+def test_cut_off_structured_reply_raises_a_clear_error(monkeypatch):
+    from agriflow.claude import client as claude_client
+
+    monkeypatch.setattr(settings, "mock_claude", False)
+
+    class FakeMessages:
+        def parse(self, **kwargs):
+            # Claude stopped at the token limit, so the JSON is incomplete.
+            return SimpleNamespace(
+                stop_reason="max_tokens",
+                parsed_output=None,
+                usage=SimpleNamespace(input_tokens=1, output_tokens=1),
+            )
+
+    monkeypatch.setattr(claude_client, "get_client", lambda: SimpleNamespace(messages=FakeMessages()))
+    with pytest.raises(claude_client.ModelReplyError):
+        claude_client.parse_structured("sys", [{"role": "user", "content": "x"}], FieldRecommendation)
+
+
+def test_structured_calls_use_the_larger_token_limit(monkeypatch):
+    from agriflow.claude import client as claude_client
+
+    monkeypatch.setattr(settings, "mock_claude", False)
+    sent = {}
+
+    class FakeMessages:
+        def parse(self, **kwargs):
+            sent.update(kwargs)
+            return SimpleNamespace(
+                stop_reason="end_turn",
+                parsed_output=FieldRecommendation(
+                    summary="s", urgency="low", actions=[], confidence="low", data_gaps=[]
+                ),
+                usage=SimpleNamespace(input_tokens=1, output_tokens=1),
+            )
+
+    monkeypatch.setattr(claude_client, "get_client", lambda: SimpleNamespace(messages=FakeMessages()))
+    claude_client.parse_structured("sys", [{"role": "user", "content": "x"}], FieldRecommendation)
+    assert sent["max_tokens"] == settings.max_structured_tokens
+    assert sent["max_tokens"] > settings.max_output_tokens
+
+
+def test_cut_off_reply_returns_502_not_500(client, monkeypatch):
+    from agriflow.claude import client as claude_client
+
+    farm = client.post("/farms", json={"name": "Farm"}).json()
+    field = client.post(f"/farms/{farm['id']}/fields", json={"name": "Plot", "area_ha": 1.0}).json()
+
+    def cut_off(*args, **kwargs):
+        raise claude_client.ModelReplyError("The assistant's reply was cut short. Please try again.")
+
+    monkeypatch.setattr("agriflow.services.recommendation_service.parse_structured", cut_off)
+    monkeypatch.setattr(settings, "mock_claude", False)
+    response = client.post(f"/fields/{field['id']}/recommendation")
+    assert response.status_code == 502
+    assert "cut short" in response.json()["detail"]
