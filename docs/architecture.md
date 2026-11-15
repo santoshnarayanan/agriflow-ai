@@ -201,7 +201,130 @@ flowchart TB
 
 Checked against the imports in the code at Phase 7.
 
-## 10. Key decisions
+## 10. Feature flows: where Claude is used
+
+Each diagram shows the complete path of one feature, from the screen to the answer. Steps that call Claude are shaded purple. Steps without a purple box are our own code, which checks, reads data or formats the result.
+
+### 10.1 Field recommendation (Fields screen)
+
+Claude is called once, and its reply must match the `FieldRecommendation` format.
+
+```mermaid
+flowchart TB
+    user([Farmer clicks Get recommendation]) --> ui[Fields screen]
+    ui -->|POST recommendation for a field| route[API route]
+    route --> svc[RecommendationService]
+    svc --> db[(Read the field and its crops<br/>from PostgreSQL)]
+    db --> prompt[Build the text: name, area, soil, crops<br/>plus agronomist rules and task]
+    prompt --> claude{{Claude Haiku 5.5<br/>writes the recommendation<br/>in the required format}}
+    claude --> check[Check the reply against FieldRecommendation]
+    check -->|cut short or wrong shape| err[502: please try again]
+    check -->|valid| out[JSON response]
+    out --> show[Show summary, urgency, actions, missing data]
+
+    classDef claude fill:#ede7f6,stroke:#5e35b1,color:#000
+    class claude claude
+```
+
+| Step | Who does it |
+|---|---|
+| Read the field and crops | Our code, from PostgreSQL |
+| Choose what to say and what is missing | Claude |
+| Check the format and the completeness of the reply | Our code |
+
+### 10.2 Soil report question (Soil report screen)
+
+Claude reads the PDF itself, and its answer carries page citations. Hidden thinking is off, because on long reports it used the whole output budget.
+
+```mermaid
+flowchart TB
+    user([Farmer uploads a PDF and asks a question]) --> ui[Soil report screen]
+    ui -->|multipart upload and question| route[API route]
+    route --> check[Check the PDF header and size]
+    check -->|not a PDF or too large| err1[422: upload a PDF]
+    check -->|valid| send[Send the PDF as a document block<br/>with citations on, thinking off, low effort]
+    send --> claude{{Claude Haiku 5.5<br/>reads the report pages<br/>and answers with page citations}}
+    claude -->|output limit reached| err2[502: ask about one field at a time]
+    claude -->|complete answer| collect[Collect the text and the page citations]
+    collect --> out[SoilReportAnswer]
+    out --> show[Show the answer and quoted sources with pages]
+
+    classDef claude fill:#ede7f6,stroke:#5e35b1,color:#000
+    class claude claude
+```
+
+| Step | Who does it |
+|---|---|
+| Check the PDF and its size | Our code, before Claude sees it |
+| Find the figures and answer the question | Claude |
+| Attach page numbers to quoted passages | Claude, returned by the citations feature |
+| Collect and format the result | Our code |
+
+### 10.3 Crop photo check (Photo check screen)
+
+Claude looks at the photo and returns a structured assessment. It doesn't return locations or counts, and the result is framed as a starting point for an expert.
+
+```mermaid
+flowchart TB
+    user([Farmer uploads a crop photo]) --> ui[Photo check screen]
+    ui -->|multipart upload, optional field| route[API route]
+    route --> check[Check the file signature and size<br/>JPEG, PNG or WebP, up to 5 MB]
+    check -->|not an image or too large| err1[422: upload a JPEG, PNG or WebP]
+    check -->|valid| ctx[Optional: read the field and its crops<br/>from PostgreSQL]
+    ctx --> build[Build the request: image block,<br/>field context, diagnosis instructions]
+    build --> claude{{Claude Haiku 5.5 vision<br/>describes the photo and gives<br/>likely issues and next steps}}
+    claude --> check2[Check the reply against DiagnosisAssessment]
+    check2 -->|cut short or wrong shape| err2[502: please try again]
+    check2 -->|valid| out[JSON response]
+    out --> show[Show summary, issues, steps,<br/>what the photo cannot show, expert notice]
+
+    classDef claude fill:#ede7f6,stroke:#5e35b1,color:#000
+    class claude claude
+```
+
+| Step | Who does it |
+|---|---|
+| Check that the file is a real image and not too large | Our code |
+| Look at the photo and name what is visible | Claude |
+| Decide whether an expert should look | Claude, following our instructions |
+| Validate the reply | Our code |
+
+### 10.4 Farm assistant (Assistant screen)
+
+Claude can call four read-only tools in a loop. Each tool call is checked by our code before it runs, and the loop stops after five rounds.
+
+```mermaid
+flowchart TB
+    user([Farmer asks a question]) --> ui[Assistant screen]
+    ui -->|POST question and optional farm| route[API route]
+    route --> agent[FarmAgent starts the loop]
+    agent --> claude{{Claude Haiku 5.5<br/>with the four tools available}}
+    claude -->|end_turn: final answer| out[AgentAnswer: text and tools used]
+    claude -->|refusal or length limit| safe[Safe message shown]
+    claude -->|tool_use: asks for data| validate[Check the tool name and input]
+    validate -->|invalid| errres[Error result sent back to Claude]
+    validate -->|valid| run[Run the read-only service call<br/>on PostgreSQL]
+    run --> result[Send the tool result back to Claude]
+    errres --> limit
+    result --> limit{Rounds left?}
+    limit -->|yes| claude
+    limit -->|no| stop[Stop: tool limit message]
+    out --> show[Show the answer and the tools used]
+    safe --> show
+    stop --> show
+
+    classDef claude fill:#ede7f6,stroke:#5e35b1,color:#000
+    class claude claude
+```
+
+| Step | Who does it |
+|---|---|
+| Decide what to look up and how to answer | Claude |
+| Check each tool call and run it | Our code |
+| Read the data | Our code, from PostgreSQL |
+| Count rounds and stop at the limit | Our code |
+
+## 11. Key decisions
 
 | Decision | Choice | Where recorded |
 |---|---|---|
