@@ -428,6 +428,7 @@ Claude sees each tool's name, description and input rules, and the executor runs
 | `get_farm` | `farm_id` (UUID) | one farm |
 | `list_fields` | `farm_id` (UUID) | the farm's fields (name, area, soil type) |
 | `list_crops` | `field_id` (UUID) | the field's crops (name, dates) |
+| `search_knowledge` | `question` (text) | passages from the knowledge base, with document, page and similarity |
 
 The executor checks each input before running it. An unknown tool, an extra field, a bad UUID or a missing item returns an error result, and Claude is told the call failed. Results are capped at 20 items.
 
@@ -481,7 +482,7 @@ flowchart TB
 | Web search and code execution tools | Current advice, statistics | not yet | Phase 10 or later |
 | Claude Code setup | `CLAUDE.md` and project skills | in use | Hooks and subagents: Phase 9 |
 
-The four read-only tools in the farm assistant are described in section 11.
+The five read-only tools in the farm assistant are described in section 11.
 
 ## 13. Key decisions
 

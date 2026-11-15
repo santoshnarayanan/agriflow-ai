@@ -322,6 +322,10 @@ flowchart TB
 - A live check on the test database: a two-page document was embedded, the right page was found and cited, the answer stayed within the passages, and an unrelated question was refused. The test rows were then cleared.
 - Ruff lint is clean.
 
+**Added after the first live test**
+- The farm assistant can now call `search_knowledge`, so it cites the knowledge base instead of relying only on general knowledge. Tested with the Kentucky wheat guide: the answer quotes page 5 for the nitrogen rule, which matches the PDF.
+- The assistant's calls turn thinking off and use a 1500-token limit (`AGRIFLOW_MAX_AGENT_TOKENS`). A live answer that had been cut short now completes.
+
 **Open items**
 - Tune the minimum similarity and the chunk size with the evaluation set (Phase 9). The default of 0.35 is a starting point, not a measured value.
 - Uploaded documents can't be deleted yet. Add removal once we know how documents will be managed.

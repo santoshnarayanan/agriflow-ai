@@ -45,12 +45,17 @@ def chat_service(
     return ChatService(farms, fields, crops)
 
 
+def knowledge_service(session: Annotated[Session, Depends(db_session)]) -> KnowledgeService:
+    return KnowledgeService(KnowledgeRepository(session))
+
+
 def tool_executor(
     farms: Annotated[FarmService, Depends(farm_service)],
     fields: Annotated[FieldService, Depends(field_service)],
     crops: Annotated[CropService, Depends(crop_service)],
+    knowledge: Annotated[KnowledgeService, Depends(knowledge_service)],
 ) -> ToolExecutor:
-    return ToolExecutor(farms, fields, crops)
+    return ToolExecutor(farms, fields, crops, knowledge)
 
 
 def recommendation_service(
@@ -65,10 +70,6 @@ def diagnosis_service(
     crops: Annotated[CropService, Depends(crop_service)],
 ) -> DiagnosisService:
     return DiagnosisService(fields, crops)
-
-
-def knowledge_service(session: Annotated[Session, Depends(db_session)]) -> KnowledgeService:
-    return KnowledgeService(KnowledgeRepository(session))
 
 
 AgentDep = Annotated[ToolExecutor, Depends(tool_executor)]

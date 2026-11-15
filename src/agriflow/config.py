@@ -31,6 +31,10 @@ class Settings(BaseSettings):
     max_structured_tokens: int = Field(
         default=1500, validation_alias=_names("AGRIFLOW_MAX_STRUCTURED_TOKENS", "max_structured_tokens")
     )
+    # The farm assistant writes tool calls and a final answer; it needs more room than chat.
+    max_agent_tokens: int = Field(
+        default=1500, validation_alias=_names("AGRIFLOW_MAX_AGENT_TOKENS", "max_agent_tokens")
+    )
     # Document answers can list several fields, so they need more room than chat.
     max_document_tokens: int = Field(
         default=1500, validation_alias=_names("AGRIFLOW_MAX_DOCUMENT_TOKENS", "max_document_tokens")
