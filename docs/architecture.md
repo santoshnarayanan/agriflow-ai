@@ -324,7 +324,125 @@ flowchart TB
 | Read the data | Our code, from PostgreSQL |
 | Count rounds and stop at the limit | Our code |
 
-## 11. Key decisions
+## 11. The agents folder
+
+`src/agriflow/agents/` holds what Claude needs to act: the tools it may call, the loop that runs them, and the shapes its answers must take.
+
+| File | Job |
+|---|---|
+| `schemas.py` | The output shapes: `AgentAnswer` and `FieldRecommendation` |
+| `tools.py` | The four tool definitions Claude sees, and the `ToolExecutor` that runs them safely |
+| `farm_agent.py` | The `FarmAgent` loop: ask Claude, run tools, stop at a limit |
+| `__init__.py` | A one-line package description |
+
+```mermaid
+flowchart TB
+    route[api/routes/agent.py<br/>POST /agent/ask] -->|question and optional farm| loop[farm_agent.py<br/>FarmAgent loop]
+    loop -->|tool list and messages| claude{{Claude via claude/client.py<br/>create_message}}
+    claude -->|asks for a tool| exec[tools.py<br/>ToolExecutor checks and runs it]
+    exec -->|read-only calls| svc[services: farm, field, crop]
+    exec -->|JSON result or error| loop
+    loop -->|AgentAnswer| route
+
+    recsvc[services/recommendation_service.py] -->|format for one field| claude2{{Claude via parse_structured}}
+
+    loop -.-> schemas[schemas.py<br/>AgentAnswer and FieldRecommendation]
+    recsvc -.-> schemas
+
+    classDef claude fill:#ede7f6,stroke:#5e35b1,color:#000
+    class claude,claude2 claude
+```
+
+The dotted lines show that both the loop and the recommendation service use the shapes in `schemas.py`. The recommendation service uses `FieldRecommendation`, which is why `services` imports from `agents`. That's the link we plan to move in the tidy-up.
+
+### What the schemas take in and give out
+
+**`AgentAnswer`** is what the farm assistant returns.
+
+| Field | Type | Meaning | Where the value comes from |
+|---|---|---|---|
+| `text` | string | The answer shown to the farmer | Claude's final text, or a safe message on refusal or limit |
+| `tools_used` | list of strings | Names of the tools called, in order | Recorded by the loop each time it runs a tool |
+| `stop_reason` | string | Why the loop ended: `end_turn`, `refusal`, `max_tokens` or `tool_limit` | Claude's stop reason, or our round limit |
+
+**`FieldRecommendation`** is the structured answer for one field.
+
+| Field | Type | Meaning | Where the value comes from |
+|---|---|---|---|
+| `summary` | string | One or two sentences the farmer can act on | Claude's reply |
+| `urgency` | low, medium or high | How soon to act | Claude's reply |
+| `actions` | list of strings | Up to five concrete actions | Claude's reply |
+| `confidence` | low, medium or high | How sure the advice is | Claude's reply |
+| `data_gaps` | list of strings | Data that was missing and would change the advice | Claude's reply |
+
+The input is the field's name, area and soil type, plus its crops and their dates, written as text. The reply is checked against this model. If it doesn't match, the user gets a clear error rather than a partial answer.
+
+### What the tools take in and give out
+
+Claude sees each tool's name, description and input rules, and the executor runs it.
+
+| Tool | Input Claude gives | Output returned to Claude |
+|---|---|---|
+| `list_farms` | nothing | a list of farms (id, name, region) |
+| `get_farm` | `farm_id` (UUID) | one farm |
+| `list_fields` | `farm_id` (UUID) | the farm's fields (name, area, soil type) |
+| `list_crops` | `field_id` (UUID) | the field's crops (name, dates) |
+
+The executor checks each input before running it. An unknown tool, an extra field, a bad UUID or a missing item returns an error result, and Claude is told the call failed. Results are capped at 20 items.
+
+Sources: `src/agriflow/agents/schemas.py`, `src/agriflow/agents/tools.py`, `src/agriflow/agents/farm_agent.py`.
+
+## 12. Claude tooling in the app
+
+All Claude calls go through one layer, `src/agriflow/claude/client.py`. Each feature uses one of its functions, and the layer applies the shared rules: the model and token limits from settings, usage logging, and mock mode for tests.
+
+```mermaid
+flowchart TB
+    chat[Chat route] --> stream[stream_reply<br/>streaming text]
+    agent[Farm assistant loop] --> create[create_message<br/>with tool list]
+    rec[Field recommendation] --> parse[parse_structured<br/>validated JSON]
+    photo[Photo check] --> parse
+    soil[Soil report question] --> doc[ask_with_document<br/>PDF with citations]
+
+    stream --> api{{Anthropic Messages API<br/>Haiku 5.5 by default}}
+    create --> api
+    parse --> api
+    doc --> api
+
+    settings[config.py<br/>model, token limits,<br/>mock switch] -.-> api
+    api --> log[log_usage<br/>tokens and estimated cost]
+    mock[mock.py<br/>offline replies] -.->|when mock mode is on| stream
+    mock -.-> create
+    mock -.-> parse
+    mock -.-> doc
+
+    classDef claude fill:#ede7f6,stroke:#5e35b1,color:#000
+    class api claude
+```
+
+| Tooling | Used for | Function | Status |
+|---|---|---|---|
+| Messages API, single reply | First call, and the tool loop | `create_message` | In use |
+| Streaming | Chat, word by word | `stream_reply` | In use |
+| Structured outputs with Pydantic | Field recommendation, photo check | `parse_structured` | In use |
+| Tool use with strict schemas | Farm assistant, four read-only tools | `create_message` with tools | In use |
+| Vision, image input | Photo check | `parse_structured` with an image block | In use |
+| PDF input with citations | Soil report questions | `ask_with_document` | In use |
+| Thinking and effort controls | Document answers: thinking off, low effort | `ask_with_document` | In use |
+| Output limits per feature | Chat 512, structured 1500, documents 1500 | settings | In use |
+| Usage and cost logging | Every call | `log_usage` | In use |
+| Mock mode | Tests and layout checks, no credits | `mock.py` | In use |
+| Prompt caching | Repeated instructions | not yet | Phase 9 |
+| Message Batches | Bulk jobs at lower cost | not yet | Phase 9 |
+| Files API | Upload a report once and reuse it | not yet | Phase 9 |
+| Memory tool | Per-farm preferences | not yet | Phase 13 |
+| MCP server | Farm data for Claude Desktop | not yet | Phase 11 |
+| Web search and code execution tools | Current advice, statistics | not yet | Phase 10 or later |
+| Claude Code setup | `CLAUDE.md` and project skills | in use | Hooks and subagents: Phase 9 |
+
+The four read-only tools in the farm assistant are described in section 11.
+
+## 13. Key decisions
 
 | Decision | Choice | Where recorded |
 |---|---|---|
