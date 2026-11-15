@@ -13,6 +13,7 @@ from agriflow.repositories.farm_repository import FarmRepository
 from agriflow.repositories.field_repository import FieldRepository
 from agriflow.services.chat_service import ChatService
 from agriflow.services.crop_service import CropService
+from agriflow.services.diagnosis_service import DiagnosisService
 from agriflow.services.farm_service import FarmService
 from agriflow.services.field_service import FieldService
 from agriflow.services.recommendation_service import RecommendationService
@@ -57,7 +58,15 @@ def recommendation_service(
     return RecommendationService(fields, crops)
 
 
+def diagnosis_service(
+    fields: Annotated[FieldService, Depends(field_service)],
+    crops: Annotated[CropService, Depends(crop_service)],
+) -> DiagnosisService:
+    return DiagnosisService(fields, crops)
+
+
 AgentDep = Annotated[ToolExecutor, Depends(tool_executor)]
+DiagnosisDep = Annotated[DiagnosisService, Depends(diagnosis_service)]
 RecommendationDep = Annotated[RecommendationService, Depends(recommendation_service)]
 FarmServiceDep = Annotated[FarmService, Depends(farm_service)]
 ChatServiceDep = Annotated[ChatService, Depends(chat_service)]

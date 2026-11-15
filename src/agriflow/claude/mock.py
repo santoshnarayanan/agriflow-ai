@@ -37,7 +37,23 @@ def mock_structured(output_format):
     return output_format.model_validate(_MOCK_VALUES.get(output_format.__name__, {}))
 
 
+MOCK_DOCUMENT_ANSWER = "Mock answer: the report recommends checking soil pH before the next sowing."
+MOCK_DOCUMENT_CITATIONS = [
+    {"quote": "Soil pH should be checked before sowing.", "document": "mock-report.pdf", "page": 1}
+]
+
 _MOCK_VALUES = {
+    "DiagnosisAssessment": {
+        "summary": "Mock assessment: the photo shows leaf discolouration.",
+        "likely_issues": ["Nutrient deficiency", "Early fungal infection"],
+        "confidence": "low",
+        "recommended_steps": [
+            "Photograph the underside of the leaves in daylight.",
+            "Ask a local agronomist to inspect the field.",
+        ],
+        "photo_limitations": ["Roots and soil are not visible."],
+        "seek_expert": True,
+    },
     "FieldRecommendation": {
         "summary": "Mock recommendation: check soil moisture before the next irrigation.",
         "urgency": "low",

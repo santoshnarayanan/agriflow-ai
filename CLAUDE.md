@@ -52,7 +52,7 @@ Use `127.0.0.1`, not `localhost`. On Windows, `localhost` adds about ten seconds
 4. API (done)
 5. Chat with streaming and minimal React UI (done)
 6. Structured output and tools (done)
-7. Vision and PDFs (current)
+7. Vision and PDFs (current, branch feature/phase-7-vision-pdf)
 8. RAG with citations
 9. Cost, caching, Batches and evals
 10. Time-series data (TimescaleDB) and forecasting
