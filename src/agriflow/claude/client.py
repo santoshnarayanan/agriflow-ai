@@ -7,15 +7,19 @@ mock mode for tests, and a single client instance.
 from __future__ import annotations
 
 import logging
-from collections.abc import Iterator
+from collections.abc import Iterable, Iterator
 from functools import lru_cache
+from typing import Any, TypeVar
 
 from anthropic import Anthropic, APIConnectionError, APIStatusError
+from pydantic import BaseModel
 
 from agriflow.claude.mock import MOCK_REPLY
 from agriflow.config import settings
 
 log = logging.getLogger("agriflow.claude")
+
+ModelT = TypeVar("ModelT", bound=BaseModel)
 
 UNAVAILABLE_MESSAGE = "\n\n[The assistant is unavailable right now. Please try again shortly.]"
 
@@ -77,3 +81,62 @@ def stream_reply(system: str, messages: list[dict], model: str | None = None) ->
         # Log the detail server-side; show the user only a safe message.
         log.warning("Claude call failed: %s", type(exc).__name__)
         yield UNAVAILABLE_MESSAGE
+
+
+def parse_structured(
+    system: str, messages: list[dict], output_format: type[ModelT], model: str | None = None
+) -> ModelT:
+    """Ask Claude for JSON that matches a Pydantic model (structured outputs).
+
+    CCA topics: structured output, schema validation, and failing loudly on bad data.
+    Raises a typed API error if the request fails; the caller decides what to show.
+    """
+    model = model or settings.model
+    if settings.mock_claude:
+        from agriflow.claude.mock import mock_structured
+
+        log_usage(model, 0, 0)
+        return mock_structured(output_format)
+
+    response = get_client().messages.parse(
+        model=model,
+        max_tokens=settings.max_output_tokens,
+        system=system,
+        messages=messages,
+        output_format=output_format,
+    )
+    log_usage(model, response.usage.input_tokens, response.usage.output_tokens)
+    if response.parsed_output is None:
+        raise ValueError("Claude's reply did not match the expected structure")
+    return response.parsed_output
+
+
+def create_message(
+    system: str,
+    messages: list[dict],
+    tools: list[dict[str, Any]] | None = None,
+    model: str | None = None,
+) -> Any:
+    """One non-streaming Messages call, used by the tool-use loop."""
+    model = model or settings.model
+    if settings.mock_claude:
+        from agriflow.claude.mock import mock_message
+
+        log_usage(model, 0, 0)
+        return mock_message(MOCK_REPLY)
+
+    kwargs: dict[str, Any] = {
+        "model": model,
+        "max_tokens": settings.max_output_tokens,
+        "system": system,
+        "messages": messages,
+    }
+    if tools:
+        kwargs["tools"] = tools
+    response = get_client().messages.create(**kwargs)
+    log_usage(model, response.usage.input_tokens, response.usage.output_tokens)
+    return response
+
+
+def text_of(blocks: Iterable[Any]) -> str:
+    return "".join(b.text for b in blocks if getattr(b, "type", None) == "text")

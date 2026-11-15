@@ -1,6 +1,6 @@
 # AGRIFLOW-AI Architecture
 
-> Living document. Updated at the end of every phase. Last updated: **Phase 5**.
+> Living document. Updated at the end of every phase. Last updated: **Phase 6**.
 > Legend: green = built, grey dashed = planned.
 
 ## 1. What the system does
@@ -36,7 +36,7 @@ Built so far: the database, the domain, the repositories, the services, the API,
 | Services | `src/agriflow/services/` | Business rules, raise domain errors | Never writes SQL directly |
 | API | `src/agriflow/api/` | HTTP routes and request schemas | Thin: validate, call a service, return |
 | Claude | `src/agriflow/claude/` | The only Anthropic SDK client | All model calls go through here |
-| Agents | `src/agriflow/agents/` *(Phase 6+)* | Tools, prompts, orchestration | Uses Claude through the Claude layer |
+| Agents | `src/agriflow/agents/` | Structured output models, read-only tools, the bounded tool loop | Uses Claude through the Claude layer |
 | UI | `frontend/` | React screens (minimal chat in Phase 5) | Never calls Anthropic directly |
 
 ## 4. Data model (built in Phase 2)
@@ -127,7 +127,24 @@ When a Claude feature is involved, the service calls `agriflow.claude` instead o
 - Every Claude call sets `max_tokens`, logs token usage, and uses the default model `claude-haiku-5-5`.
 - Tests run offline or against the Podman test database. They never call Claude.
 
-## 8. Key decisions
+## 8. Tool-use loop (Phase 6)
+
+```mermaid
+flowchart LR
+    q([Question]) --> ask[Ask Claude with tool list]
+    ask --> stop{stop_reason?}
+    stop -->|end_turn| out([Answer])
+    stop -->|tool_use| run[Run tool<br/>validate input first]
+    run --> back[Send tool result back]
+    back --> count{Rounds left?}
+    count -->|yes| ask
+    count -->|no| limit([Stop: tool limit])
+    stop -->|refusal or max_tokens| safe([Safe answer])
+```
+
+Every tool call is validated and read-only. A bad call returns an error result to Claude instead of stopping the loop.
+
+## 9. Key decisions
 
 | Decision | Choice | Where recorded |
 |---|---|---|

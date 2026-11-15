@@ -10,8 +10,9 @@ An AI-powered agricultural intelligence platform, built as a hands-on project fo
 | 2 | Database and domain (Farm, Field, Crop) | Done |
 | 3 | Repository and service layer | Done |
 | 4 | API | Done |
-| 5 | Chat with streaming and minimal UI | In progress |
-| 6–11 | Tools, vision, caching, MCP, agents, full UI and security | Planned |
+| 5 | Chat with streaming and minimal UI | Done |
+| 6 | Structured output and tools | In progress |
+| 7–11 | Vision, caching, MCP, agents, full UI and security | Planned |
 
 ## Documentation
 

@@ -13,6 +13,8 @@ class Settings(BaseSettings):
     orchestrator_model: str = "claude-haiku-5-5"
     mock_claude: bool = False
     max_output_tokens: int = 512
+    # Hard cap on tool-use rounds per question, to bound cost and runaway loops.
+    max_tool_rounds: int = 5
     database_url: str = "postgresql+psycopg://agriflow:agriflow@127.0.0.1:5433/agriflow"
 
 

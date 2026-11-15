@@ -6,6 +6,7 @@ from typing import Annotated
 from fastapi import Depends
 from sqlalchemy.orm import Session
 
+from agriflow.agents.tools import ToolExecutor
 from agriflow.db.session import get_session
 from agriflow.repositories.crop_repository import CropRepository
 from agriflow.repositories.farm_repository import FarmRepository
@@ -14,6 +15,7 @@ from agriflow.services.chat_service import ChatService
 from agriflow.services.crop_service import CropService
 from agriflow.services.farm_service import FarmService
 from agriflow.services.field_service import FieldService
+from agriflow.services.recommendation_service import RecommendationService
 
 
 def db_session() -> Iterator[Session]:
@@ -40,6 +42,23 @@ def chat_service(
     return ChatService(farms, fields, crops)
 
 
+def tool_executor(
+    farms: Annotated[FarmService, Depends(farm_service)],
+    fields: Annotated[FieldService, Depends(field_service)],
+    crops: Annotated[CropService, Depends(crop_service)],
+) -> ToolExecutor:
+    return ToolExecutor(farms, fields, crops)
+
+
+def recommendation_service(
+    fields: Annotated[FieldService, Depends(field_service)],
+    crops: Annotated[CropService, Depends(crop_service)],
+) -> RecommendationService:
+    return RecommendationService(fields, crops)
+
+
+AgentDep = Annotated[ToolExecutor, Depends(tool_executor)]
+RecommendationDep = Annotated[RecommendationService, Depends(recommendation_service)]
 FarmServiceDep = Annotated[FarmService, Depends(farm_service)]
 ChatServiceDep = Annotated[ChatService, Depends(chat_service)]
 FieldServiceDep = Annotated[FieldService, Depends(field_service)]
