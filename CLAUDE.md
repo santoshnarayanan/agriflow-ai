@@ -50,15 +50,13 @@ Use `127.0.0.1`, not `localhost`. On Windows, `localhost` adds about ten seconds
 2. Database and domain: Farm, Field, Crop on Postgres (done, branch `phase-2-domain-db`)
 3. Repository and service layer (done)
 4. API (done)
-5. Chat with streaming and minimal React UI (current, branch `feature/phase-5-chat`)
-4. API layer
-5. Agronomist chat with streaming
-6. Structured outputs and tool use
+5. Chat with streaming and minimal React UI (done)
+6. Structured output and tools (current, branch `feature/phase-6-tools`)
 7. Vision and PDF input
 8. Prompt caching and Batches
 9. MCP server
 10. Multi-agent orchestrator
-11. React frontend
+11. Full React UI with login and security
 
 ## Exam topics mapped to this project
 Track the CCA domains here as features are built: prompt engineering, tool design and MCP, context management, reliability and error handling, cost and latency, and multi-agent architecture. The skills in `.claude/skills/` hold the repeatable patterns.

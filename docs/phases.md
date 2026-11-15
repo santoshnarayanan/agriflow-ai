@@ -24,8 +24,9 @@ flowchart LR
     class p1,p2 done
     class p3 done
     class p4 done
-    class p5 wip
-    class p6,p7,p8,p9,p10,p11 planned
+    class p5 done
+    class p6 wip
+    class p7,p8,p9,p10,p11 planned
 ```
 
 ## 2. Summary
@@ -36,8 +37,8 @@ flowchart LR
 | 2 | Database and domain | Farm, Field, Crop stored in PostgreSQL | Done | `phase-2-domain-db` |
 | 3 | Repository and service | Clean data access and business rules | Done | `feature/phase-3-repo-service` |
 | 4 | API | FastAPI routes for farms, fields, crops | Done | `feature/phase-4-api` |
-| 5 | Chat with streaming and minimal UI | Agronomist assistant that answers as it types, with a first React screen | In progress | `feature/phase-5-chat` |
-| 6 | Structured output and tools | Claude returns typed data and calls our functions | Planned | |
+| 5 | Chat with streaming and minimal UI | Agronomist assistant that answers as it types, with a first React screen | Done | `feature/phase-5-chat` |
+| 6 | Structured output and tools | Typed recommendations, and an assistant that looks up farm data with tools | In progress | `feature/phase-6-tools` |
 | 7 | Vision and PDFs | Diagnose disease photos, read soil reports | Planned | |
 | 8 | Caching and batches | Lower cost for repeated and bulk calls | Planned | |
 | 9 | MCP server | Expose farm data to Claude Desktop | Planned | |
@@ -192,14 +193,30 @@ flowchart LR
 
 ## Phase 6: Structured output and tools
 
-**Goal:** Claude returns typed data and can call our functions.
+**Goal:** Claude returns validated data, and an assistant can call our functions to look up facts instead of guessing.
 
-**Plan**
-- Structured outputs for recommendations
-- Tool use: `get_soil`, `get_weather`, `create_alert`
-- Tool runner loop with input validation
+**Built**
+- **Structured output:** `POST /fields/{id}/recommendation` returns a `FieldRecommendation` (summary, urgency, actions, confidence, data gaps). Claude's reply is checked against the model before it reaches the caller.
+- **Tools:** four read-only tools for the assistant: `list_farms`, `get_farm`, `list_fields`, `list_crops`. Each has a strict schema, and every call is validated before it runs.
+- **Bounded loop:** `POST /agent/ask` runs the tool loop by hand. It stops when Claude answers, on refusal or a length limit, or after `AGRIFLOW_MAX_TOOL_ROUNDS` (default 5).
+- Tool failures go back to Claude as error results, so the loop never crashes on bad input.
 
----
+**Changed from the original plan:** soil, weather and alert tools need tables that don't exist yet. They are added in the phase that builds those tables. Phase 6 uses only the farm data we already store.
+
+**How it was checked**
+- 58 tests pass in total. 13 are new and run in mock mode with scripted replies, so no credits are spent. They cover:
+  - tool inputs that are unknown, extra or malformed, rejected before running
+  - missing items returned as errors Claude can read
+  - the loop running a tool and then answering, with the tool result sent back
+  - the round limit stopping a loop that never ends
+  - refusals returned safely
+  - the recommendation endpoint returning a validated structure, and 404 for a missing field
+- Ruff lint is clean.
+
+**Open items**
+- Live check: a real recommendation and a tool-using question, each costing a fraction of a rupee.
+- Soil, weather and alert tools, once their tables exist.
+- A UI for recommendations. We agreed to build the backend first and then the UI, so this follows once you confirm the backend.
 
 ## Phase 7: Vision and PDFs
 
