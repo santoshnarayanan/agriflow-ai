@@ -1,6 +1,6 @@
 # AGRIFLOW-AI Architecture
 
-> Living document. Updated at the end of every phase. Last updated: **Phase 6**.
+> Living document. Updated at the end of every phase. Last updated: **Phase 7**.
 > Legend: green = built, grey dashed = planned.
 
 ## 1. What the system does
@@ -37,6 +37,7 @@ Built so far: the database, the domain, the repositories, the services, the API,
 | API | `src/agriflow/api/` | HTTP routes and request schemas | Thin: validate, call a service, return |
 | Claude | `src/agriflow/claude/` | The only Anthropic SDK client | All model calls go through here |
 | Agents | `src/agriflow/agents/` | Structured output models, read-only tools, the bounded tool loop | Uses Claude through the Claude layer |
+| Documents | `src/agriflow/documents/` | Upload checks and schemas for photos and PDFs | Checks file contents before anything reaches Claude |
 | UI | `frontend/` | React screens (minimal chat in Phase 5) | Never calls Anthropic directly |
 
 ## 4. Data model (built in Phase 2)

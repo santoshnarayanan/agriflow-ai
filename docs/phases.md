@@ -41,7 +41,8 @@ flowchart TB
     classDef done fill:#c8e6c9,stroke:#2e7d32,color:#000
     classDef planned fill:#f5f5f5,stroke:#9e9e9e,stroke-dasharray:5 5,color:#555
     class p1,p2,p3,p4,p5,p6 done
-    class p7,p8,p9,p10,p11,p12,p13,p14,p15,p16,p17,p18,p19,p20,p21,p22 planned
+    class p7 wip
+    class p8,p9,p10,p11,p12,p13,p14,p15,p16,p17,p18,p19,p20,p21,p22 planned
 ```
 
 ## 2. Summary
@@ -54,7 +55,7 @@ flowchart TB
 | 4 | API | FastAPI routes for farms, fields, crops | Done | `feature/phase-4-api` |
 | 5 | Chat and minimal UI | Streaming agronomist chat with a first React screen | Done | `feature/phase-5-chat` |
 | 6 | Structured output and tools | Typed recommendations; assistant that looks up farm data | Done | `feature/phase-6-tools` |
-| 7 | Vision and PDFs | Diagnose photos, read soil reports, cite the source | Planned | |
+| 7 | Vision and PDFs | Diagnose photos, read soil reports, cite the source | In progress | feature/phase-7-vision-pdf |
 | 8 | RAG with citations | Answers grounded in a knowledge base, with sources | Planned | |
 | 9 | Cost, caching and evals | Prompt caching, Batches, token budgets, an evaluation gate | Planned | |
 | 10 | Time-series data and forecasting | TimescaleDB, sensor and weather tools, a forecasting baseline | Planned | |
@@ -248,13 +249,33 @@ flowchart TB
 
 **Goal:** diagnose crop problems from photos, and read soil reports with citations.
 
-**Claude features:** image input, PDF documents (base64 and the Files API), citations on document blocks, token counting for large files.
+**Built (backend)**
+- `POST /diagnoses`: upload a crop photo (JPEG, PNG or WebP, up to 5 MB), optionally with a field id. Claude's vision returns a structured assessment: summary, likely issues, confidence, safe next steps, what the photo cannot show, and whether to seek an expert.
+- `POST /soil-reports/ask`: upload a PDF (up to 10 MB) and ask a question. The answer comes with page citations from Claude's citations feature.
+- `documents/validation.py`: uploads are checked by their contents (magic bytes), not by file name or declared type. Size is limited before the file is read fully into memory.
+- Documents are treated as data. The system prompts tell Claude to ignore instructions written inside a photo or report.
+- Diagnosis is framed as a starting point for an expert, never a certain diagnosis.
 
-**AI engineering concepts:** input size limits, file-type validation, and treating document text as data, not instructions (prompt-injection awareness).
+**Claude features used:** image input, PDF document input (base64), citations on document blocks, structured output for the diagnosis.
 
-**Done when:** a photo and a PDF both produce an answer that quotes the page it came from.
+**AI engineering concepts practised:** input validation at the edge, limits on size and type, prompt-injection awareness for document text, and "seek an expert" as a safety behaviour.
 
-**Evaluation:** the first eval set is created here: 10 to 20 labelled photos and reports, with expected answers.
+**How it was checked**
+- 72 tests pass in total. 14 are new, in mock mode and with a fake SDK client:
+  - real JPEG, PNG and WebP are accepted; text renamed as an image is rejected; empty and oversized files are rejected
+  - a PDF must start with its header; oversized PDFs are rejected
+  - the diagnosis endpoint returns the structure; an unknown field returns 404
+  - the image is sent as an image block with its detected media type
+  - the PDF request has citations enabled, and page locations map to the answer
+- Ruff lint is clean.
+
+**Not in this phase**
+- The Files API (upload once, reuse the file id). Phase 7 sends each PDF inline. Add the Files API when the same report is asked about many times, which is the cost case for Phase 9.
+
+**Open items**
+- Live check: one photo and one report, each costing a fraction of a rupee.
+- Evaluation set: 10 to 20 labelled photos and reports, with expected answers, to start the gate in Phase 9.
+- A UI for uploads and answers. We build the backend first, then the screen, as before.
 
 ---
 

@@ -6,6 +6,7 @@ mock mode for tests, and a single client instance.
 
 from __future__ import annotations
 
+import base64
 import logging
 from collections.abc import Iterable, Iterator
 from functools import lru_cache
@@ -140,3 +141,56 @@ def create_message(
 
 def text_of(blocks: Iterable[Any]) -> str:
     return "".join(b.text for b in blocks if getattr(b, "type", None) == "text")
+
+
+def ask_with_document(
+    system: str, question: str, pdf_bytes: bytes, title: str, model: str | None = None
+) -> tuple[str, list[dict]]:
+    """Answer a question about a PDF, with page citations (Claude's citations feature).
+
+    The document is treated as data: the system prompt tells Claude to ignore any
+    instructions written inside it.
+    """
+    model = model or settings.model
+    if settings.mock_claude:
+        from agriflow.claude.mock import MOCK_DOCUMENT_ANSWER, MOCK_DOCUMENT_CITATIONS
+
+        log_usage(model, 0, 0)
+        return MOCK_DOCUMENT_ANSWER, MOCK_DOCUMENT_CITATIONS
+
+    document = {
+        "type": "document",
+        "source": {
+            "type": "base64",
+            "media_type": "application/pdf",
+            "data": base64.standard_b64encode(pdf_bytes).decode("ascii"),
+        },
+        "title": title,
+        "citations": {"enabled": True},
+    }
+    response = get_client().messages.create(
+        model=model,
+        max_tokens=settings.max_output_tokens,
+        system=system,
+        messages=[
+            {"role": "user", "content": [document, {"type": "text", "text": question}]}
+        ],
+    )
+    log_usage(model, response.usage.input_tokens, response.usage.output_tokens)
+
+    text_parts: list[str] = []
+    citations: list[dict] = []
+    for block in response.content:
+        if getattr(block, "type", None) != "text":
+            continue
+        text_parts.append(block.text)
+        for citation in getattr(block, "citations", None) or []:
+            if getattr(citation, "type", None) == "page_location":
+                citations.append(
+                    {
+                        "quote": citation.cited_text,
+                        "document": citation.document_title,
+                        "page": citation.start_page_number,
+                    }
+                )
+    return "".join(text_parts), citations
