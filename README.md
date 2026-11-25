@@ -58,16 +58,25 @@ First Claude call (costs a fraction of a rupee on Haiku):
 python scripts/hello_claude.py
 ```
 
-Run the API and the chat screen (two terminals):
+Run the API and the chat screen in two terminals. Both start from the folder shown.
+
+**Terminal 1: the API.** Run from the project root, the folder that contains `pyproject.toml` (not the `frontend` folder), with the virtual environment active:
 
 ```bash
+cd C:\Projects\langchain\agriflow-ai
+.venv\Scripts\activate
 python -m uvicorn agriflow.api.main:app --reload
 ```
 
+**Terminal 2: the screens.** Run from the `frontend` folder inside the project:
+
 ```bash
-cd frontend
+cd C:\Projects\langchain\agriflow-ai\frontend
 npm install
 npm run dev
+```
+
+Then open http://127.0.0.1:5173 in a browser.
 ```
 
 Open http://127.0.0.1:5173 in a browser. Set `AGRIFLOW_MOCK_CLAUDE=true` in `.env` to test without spending credits.
