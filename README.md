@@ -62,19 +62,25 @@ First Claude call (costs a fraction of a rupee on Haiku):
 python scripts/hello_claude.py
 ```
 
-Run the API and the chat screen (two terminals):
+Run the API and the chat screen in two terminals. Both start from the folder shown.
+
+**Terminal 1: the API.** Run from the project root, the folder that contains `pyproject.toml` (not the `frontend` folder), with the virtual environment active:
 
 ```bash
+cd C:\Projects\langchain\agriflow-ai
+.venv\Scripts\activate
 python -m uvicorn agriflow.api.main:app --reload
 ```
 
+**Terminal 2: the screens.** Run from the `frontend` folder inside the project:
+
 ```bash
-cd frontend
+cd C:\Projects\langchain\agriflow-ai\frontend
 npm install
 npm run dev
 ```
 
-Open http://127.0.0.1:5173 in a browser. Set `AGRIFLOW_MOCK_CLAUDE=true` in `.env` to test without spending credits.
+Then open http://127.0.0.1:5173 in a browser. Set `AGRIFLOW_MOCK_CLAUDE=true` in `.env` to test without spending credits.
 
 Tests (no network, no credits):
 
@@ -91,6 +97,26 @@ With the API running, open http://127.0.0.1:8000/docs:
 3. `POST /knowledge/ask`: ask a question the document covers, then one it does not. The first should cite a page; the second should say the knowledge base does not contain it.
 
 Live questions use the Voyage free allowance and a small amount of Claude usage.
+
+## Example questions to try
+
+Use these after you've added a farm, a field and a crop, and uploaded a document. Each one says what a good answer looks like.
+
+**Chat screen**
+- "What should I check in my wheat field before the next irrigation?" A good answer is general, names the field's crop if you've added one, and recommends confirming with a local expert.
+- Follow up with "Which of those matters most in winter?" A good answer refers back to the first answer, which shows the conversation is remembered.
+
+**Assistant screen (with a farm selected)**
+- "How many hectares do I have on this farm?" A good answer lists each field's area from the database.
+- "What crops are on my fields?" A good answer lists the crops for each field, with sowing dates where they exist.
+- "What should I do before applying fertilizer to wheat?" A good answer cites the knowledge base by document and page, once the wheat guide is uploaded.
+
+**Soil report screen (upload a typed PDF)**
+- "What is the soil pH, and does the report recommend any action for it?" A good answer quotes the pH values and says whether the report gives an action.
+- "What is the rainfall forecast for next month?" A good answer says the report doesn't cover it. It should not guess.
+
+**Photo check screen**
+- Upload a clear photo of a crop problem. A good answer describes what is visible, lists possible causes with a confidence level, and says when an expert should look.
 
 ## Layout
 
