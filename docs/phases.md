@@ -350,6 +350,12 @@ flowchart TB
 
 ---
 
+**To revisit (noted during Phase 8 testing)**
+- Token cost of the farm assistant: each tool or knowledge search adds a full round trip, so a question that searches an empty knowledge base costs more than a general answer would. Options: leave `search_knowledge` out of the tool list when no documents exist, limit searches to one per question, and use prompt caching for the stable instructions and tool list. Measure the cost per question in the evaluation set before and after.
+- Assistant answers when no document matches: test whether it answers from general knowledge and labels that clearly, instead of stopping at "the documents do not cover it".
+
+---
+
 ## Phase 10: Time-series data and forecasting
 
 **Goal:** store sensor, weather and irrigation readings in TimescaleDB, and give the agents soil and weather tools.
