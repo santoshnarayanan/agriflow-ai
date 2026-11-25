@@ -207,6 +207,28 @@ Checked against the imports in the code at Phase 7.
 
 Each diagram shows the complete path of one feature, from the screen to the answer. Steps that call Claude are shaded purple. Steps without a purple box are our own code, which checks, reads data or formats the result.
 
+### 10.0 Where each answer comes from
+
+Every answer is written by Claude, but the material Claude works from depends on the screen. There are three sources:
+
+- **General knowledge:** what Claude learned in training. It is always part of the answer, and it is never cited.
+- **Farm data:** your farms, fields and crops from PostgreSQL. It reaches Claude either as text in the instructions, or through tools the model calls.
+- **Documents:** the material you upload. There are two ways Claude reads them.
+  - **Retrieval (RAG, Phase 8):** the document is split into passages, which are searched for each question. Only the closest passages reach Claude. Used by the knowledge base and the Assistant's `search_knowledge` tool.
+  - **Direct input (Phase 7):** the whole file goes to Claude with the question. Used by the soil report screen, where the document is sent as one piece, and the photo check, where the image is sent as one piece. Nothing is searched or stored.
+
+| Screen | General knowledge | Farm data | Documents | Citations |
+|---|---|---|---|---|
+| Chat | Yes, most of the answer | Only if a farm is selected, as text | No | None |
+| Fields (recommendation) | Yes | Yes, as text for one field | No | None |
+| Assistant | Yes | Yes, through tools | Yes, through retrieval, when it searches the knowledge base | Document and page, from the search |
+| Soil report | Only for interpretation | No | Yes, the whole PDF, direct input | Page numbers from the PDF text layer |
+| Photo check | Yes, for identifying the problem | Field name and crops, as text | No | None |
+
+Two things to keep in mind:
+- Only the Assistant uses retrieval, so only its document answers come from a search that could miss a passage. The soil report reads the full document, so a question can't miss a passage, but it works only with one document at a time.
+- General knowledge is never cited. An answer's source is clear only when it came from a document or from the database.
+
 ### 10.1 Field recommendation (Fields screen)
 
 Claude is called once, and its reply must match the `FieldRecommendation` format.
