@@ -33,17 +33,19 @@ pip install -e ".[dev]"
 copy .env.example .env   # then put your key in .env
 ```
 
-Start the database (Podman, PostgreSQL 18 on port 5433):
+Start the database (Podman, PostgreSQL 18 with pgvector, on port 5433):
 
 ```bash
 podman volume create agriflow-pgdata
-podman run -d --name agriflow-db -e POSTGRES_USER=agriflow -e POSTGRES_PASSWORD=agriflow -e POSTGRES_DB=agriflow -p 5433:5432 -v agriflow-pgdata:/var/lib/postgresql docker.io/library/postgres:18
+podman run -d --name agriflow-db -e POSTGRES_USER=agriflow -e POSTGRES_PASSWORD=agriflow -e POSTGRES_DB=agriflow -p 5433:5432 -v agriflow-pgdata:/var/lib/postgresql docker.io/pgvector/pgvector:pg18
 ```
 
-Create the test database once:
+Create the test database once, and enable the vector extension in both databases:
 
 ```bash
 podman exec agriflow-db psql -U agriflow -d agriflow -c "CREATE DATABASE agriflow_test;"
+podman exec agriflow-db psql -U agriflow -d agriflow -c "CREATE EXTENSION IF NOT EXISTS vector;"
+podman exec agriflow-db psql -U agriflow -d agriflow_test -c "CREATE EXTENSION IF NOT EXISTS vector;"
 ```
 
 Apply the database migrations:
@@ -51,6 +53,8 @@ Apply the database migrations:
 ```bash
 python -m alembic upgrade head
 ```
+
+Keys go in `.env` (copy `.env.example` first): `ANTHROPIC_API_KEY` for Claude and `VOYAGE_API_KEY` for embeddings. Keep both out of Git.
 
 First Claude call (costs a fraction of a rupee on Haiku):
 
@@ -77,6 +81,16 @@ Tests (no network, no credits):
 ```bash
 pytest
 ```
+
+### Try the knowledge base (Phase 8)
+
+With the API running, open http://127.0.0.1:8000/docs:
+
+1. `POST /knowledge/documents`: upload a text-based PDF (not a scan), with a title. Scanned PDFs are refused with a clear message.
+2. `GET /knowledge/documents`: check the document and its page count.
+3. `POST /knowledge/ask`: ask a question the document covers, then one it does not. The first should cite a page; the second should say the knowledge base does not contain it.
+
+Live questions use the Voyage free allowance and a small amount of Claude usage.
 
 ## Layout
 
