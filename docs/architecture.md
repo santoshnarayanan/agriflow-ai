@@ -506,7 +506,44 @@ flowchart TB
 
 The five read-only tools in the farm assistant are described in section 11.
 
-## 13. Key decisions
+## 13. Implementation files: tooling and RAG
+
+Where each part of the Claude tooling and the RAG pipeline lives. Links are relative to this file.
+
+### 13.1 Claude tooling
+
+| Area | File | What it holds |
+|---|---|---|
+| Claude calls | [claude/client.py](../src/agriflow/claude/client.py) | `create_message` (tool loop), `stream_reply` (chat), `parse_structured` (recommendations, photo checks), `ask_with_document` (soil report), `ask_with_passages` (knowledge answers), usage logging |
+| Mock replies | [claude/mock.py](../src/agriflow/claude/mock.py) | Offline replies for tests, with no credits spent |
+| Settings | [config.py](../src/agriflow/config.py) | Model names, output limits per feature, mock switch, embedding settings |
+| Tool definitions and executor | [agents/tools.py](../src/agriflow/agents/tools.py) | Five read-only tools, with validated input and error results |
+| Tool-use loop | [agents/farm_agent.py](../src/agriflow/agents/farm_agent.py) | Bounded loop: ask Claude, run tools, stop at a limit or refusal |
+| Output shapes | [agents/schemas.py](../src/agriflow/agents/schemas.py) | `FieldRecommendation` and `AgentAnswer` |
+| Chat | [services/chat_service.py](../src/agriflow/services/chat_service.py) | Chat prompt, farm context, history trimming |
+| Recommendations | [services/recommendation_service.py](../src/agriflow/services/recommendation_service.py) | Field recommendation with a validated structure |
+| Crop photo check | [services/diagnosis_service.py](../src/agriflow/services/diagnosis_service.py) | Image sent to Claude vision, structured result |
+| Soil report | [services/soil_report_service.py](../src/agriflow/services/soil_report_service.py) | Whole PDF sent to Claude, answer with page citations |
+| Upload checks | [documents/validation.py](../src/agriflow/documents/validation.py), [documents/schemas.py](../src/agriflow/documents/schemas.py) | Checks by file content, and the diagnosis and report shapes |
+| Routes | [api/routes/chat.py](../src/agriflow/api/routes/chat.py), [api/routes/agent.py](../src/agriflow/api/routes/agent.py), [api/routes/documents.py](../src/agriflow/api/routes/documents.py) | HTTP endpoints for chat, assistant, recommendations, photo and soil report |
+| Project rules | [CLAUDE.md](../CLAUDE.md), [.claude/skills/claude-feature/SKILL.md](../.claude/skills/claude-feature/SKILL.md) | Rules for Claude Code, and the skill for adding Claude features |
+
+### 13.2 RAG (knowledge base)
+
+| Area | File | What it holds |
+|---|---|---|
+| Chunking | [knowledge/chunking.py](../src/agriflow/knowledge/chunking.py) | Reads PDF text page by page, splits it into passages that keep their page numbers |
+| Embeddings | [embeddings/voyage.py](../src/agriflow/embeddings/voyage.py) | Voyage `voyage-4` embeddings for documents and questions, with a mock |
+| Storage | [db/models.py](../src/agriflow/db/models.py) | `KnowledgeChunkRow`: text, page, vector column and HNSW index |
+| Migration | [migrations/versions/20261115_797b23dc4862_add_knowledge_chunks_with_pgvector.py](../migrations/versions/20261115_797b23dc4862_add_knowledge_chunks_with_pgvector.py) | Enables pgvector and creates the table |
+| Vector search | [repositories/knowledge_repository.py](../src/agriflow/repositories/knowledge_repository.py) | Cosine-distance search and document listing |
+| Search and answers | [services/knowledge_service.py](../src/agriflow/services/knowledge_service.py) | Add a document, search with the threshold, answer from passages or refuse |
+| Domain and response shapes | [domain/knowledge.py](../src/agriflow/domain/knowledge.py), [knowledge/schemas.py](../src/agriflow/knowledge/schemas.py) | Search hits, document summaries, answers with sources |
+| Assistant search tool | [agents/tools.py](../src/agriflow/agents/tools.py) (`search_knowledge`) | Lets the farm assistant search the knowledge base |
+| Routes | [api/routes/knowledge.py](../src/agriflow/api/routes/knowledge.py) | Upload, list and ask endpoints |
+| Tests | [tests/test_knowledge.py](../tests/test_knowledge.py) | Chunking, embeddings, search, refusal, routes, Claude request shape |
+
+## 14. Key decisions
 
 | Decision | Choice | Where recorded |
 |---|---|---|
