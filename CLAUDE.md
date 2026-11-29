@@ -56,8 +56,8 @@ Use `127.0.0.1`, not `localhost`. On Windows, `localhost` adds about ten seconds
 5. Chat with streaming and minimal React UI (done)
 6. Structured output and tools (done)
 7. Vision and PDFs (done)
-8. RAG with citations (current, branch feature/phase-8-rag)
-9. Cost, caching, Batches and evals
+8. RAG with citations (done)
+9. Cost, caching, Batches and evals (current, branch feature/phase-9-cost-evals)
 10. Time-series data (TimescaleDB) and forecasting
 11. MCP server
 12. Multi-agent orchestrator
