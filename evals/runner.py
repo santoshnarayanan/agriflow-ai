@@ -185,7 +185,12 @@ def main() -> None:
     parser = argparse.ArgumentParser(description="Run the AGRIFLOW evaluation set.")
     parser.add_argument("--live", action="store_true", help="call Claude (spends credits)")
     parser.add_argument("--case", action="append", help="run only this case id (repeatable)")
+    parser.add_argument("--gate", action="store_true", help="fail if any baseline case no longer passes")
+    parser.add_argument("--update-baseline", action="store_true", help="record this run's passes as the new baseline")
     args = parser.parse_args()
+
+    if args.gate and args.case:
+        parser.error("--gate checks every case, so do not combine it with --case")
 
     if not args.live:
         print("This runs real Claude calls and costs credits. Add --live to run it.")
@@ -204,3 +209,21 @@ def main() -> None:
     print(f"\npassed {summary['passed']}, failed {summary['failed']}, skipped {summary['skipped']}")
     print(f"estimated Claude cost for this run: ${summary['cost_usd']:.4f}")
     print(f"results written to {out}")
+
+    if args.update_baseline:
+        from evals.gate import save_baseline
+
+        save_baseline([r["id"] for r in summary["results"] if r["status"] == "passed"])
+        print("baseline updated: evals/baseline.json (commit this file)")
+
+    if args.gate:
+        from evals.gate import check, load_baseline
+
+        accepted, problems = check(summary, load_baseline())
+        if accepted:
+            print("GATE PASSED: every baseline case still passes.")
+        else:
+            print("GATE FAILED:")
+            for problem in problems:
+                print("  -", problem)
+            raise SystemExit(1)

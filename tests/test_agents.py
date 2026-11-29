@@ -101,6 +101,7 @@ def test_list_tools_return_real_data(services):
 # --- Agent loop ---------------------------------------------------------
 
 def test_loop_runs_tool_then_answers(services, monkeypatch):
+    monkeypatch.setattr(settings, "max_tool_rounds", 5)  # do not depend on a local .env value
     calls = []
     replies = iter(
         [

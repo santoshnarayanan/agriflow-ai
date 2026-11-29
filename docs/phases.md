@@ -412,6 +412,13 @@ About a third less, with no change in results.
 
 ---
 
+**Built: the evaluation gate**
+- `evals/gate.py` compares a run with `evals/baseline.json`, the list of case ids that passed in the last accepted run. A change is rejected if any of them now fails or errors.
+- `python -m evals --live --gate` runs the set and exits with an error on a regression. `--update-baseline` records the current passes, and only runs when asked.
+- The baseline file is committed to Git, so every change is compared against the same reference. The full results stay local.
+- The gate runs by hand before a change is merged. Running it automatically on every push needs a CI service with the API keys stored as secrets, which is a later step.
+- Tests check the comparison rules and the baseline file (`tests/test_gate.py`) without calling Claude.
+
 **To revisit (noted during Phase 8 testing)**
 - Token cost of the farm assistant: each tool or knowledge search adds a full round trip, so a question that searches an empty knowledge base costs more than a general answer would. Options: leave `search_knowledge` out of the tool list when no documents exist, limit searches to one per question, and use prompt caching for the stable instructions and tool list. Measure the cost per question in the evaluation set before and after.
 - Assistant answers when no document matches: test whether it answers from general knowledge and labels that clearly, instead of stopping at "the documents do not cover it".

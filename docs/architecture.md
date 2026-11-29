@@ -1,6 +1,6 @@
 # AGRIFLOW-AI Architecture
 
-> Living document. Updated at the end of every phase. Last updated: **Phase 8**.
+> Living document. Updated at the end of every phase. Last updated: **Phase 9 (in progress)**.
 > Legend: green = built, grey dashed = planned.
 
 ## 1. What the system does
@@ -543,7 +543,47 @@ Where each part of the Claude tooling and the RAG pipeline lives. Links are rela
 | Routes | [api/routes/knowledge.py](../src/agriflow/api/routes/knowledge.py) | Upload, list and ask endpoints |
 | Tests | [tests/test_knowledge.py](../tests/test_knowledge.py) | Chunking, embeddings, search, refusal, routes, Claude request shape |
 
-## 14. Key decisions
+## 14. Evaluation, cost and the gate (Phase 9)
+
+How a change to the app is measured before it's accepted. Every Claude call is recorded with its tokens and cost. The evaluation set runs the real features against fixed questions and expected facts, and the gate rejects any change that makes a passing case fail.
+
+```mermaid
+flowchart TB
+    cases[(evals/cases.json<br/>questions and expected facts)] --> runner[evals/runner.py<br/>runs each case]
+    fixtures[(evals/fixtures<br/>known soil report)] --> runner
+    runner --> services[Real services<br/>chat, assistant, knowledge, soil report]
+    services --> claude{{Claude API<br/>cached instructions, tools<br/>and documents}}
+    claude --> usage[claude/client.py<br/>usage recorded per call:<br/>tokens, cache reads and writes, cost]
+    usage --> capture[capture_usage<br/>collects the calls for one case]
+    services --> answer[Answer text, pages, tools used]
+    answer --> scoring[evals/scoring.py<br/>rule checks: facts, pages,<br/>tools, refusals]
+    capture --> summary[Results file per run<br/>evals/results, not committed]
+    scoring --> summary
+    summary --> gate{evals/gate.py<br/>every baseline case<br/>still passes?}
+    baseline[(evals/baseline.json<br/>committed reference)] --> gate
+    gate -->|yes| accept[Change may be merged]
+    gate -->|no| reject[Change rejected:<br/>case, and why]
+
+    classDef claude fill:#ede7f6,stroke:#5e35b1,color:#000
+    class claude claude
+```
+
+| Part | File | What it does |
+|---|---|---|
+| Cases | [evals/cases.json](../evals/cases.json) | 14 fixed questions with expected facts, across four screens |
+| Fixture | [evals/fixtures/soil_report_fixture.pdf](../evals/fixtures/soil_report_fixture.pdf) | A soil report with known values, so expected answers are exact |
+| Runner | [evals/runner.py](../evals/runner.py) | Runs the cases against the real services, records cost per case, writes results |
+| Scoring | [evals/scoring.py](../evals/scoring.py) | Rule-based checks, free and repeatable |
+| Gate | [evals/gate.py](../evals/gate.py) | Compares a run with the baseline and rejects regressions |
+| Baseline | [evals/baseline.json](../evals/baseline.json) | Case ids that passed in the last accepted run, committed to Git |
+| Usage capture | [claude/client.py](../src/agriflow/claude/client.py) | Records each call's tokens and cost, and the capture block |
+| Tests | [tests/test_evals.py](../tests/test_evals.py), [tests/test_gate.py](../tests/test_gate.py), [tests/test_caching.py](../tests/test_caching.py) | Check the cases, scoring, gate and cost rules, without calling Claude |
+
+The results files stay on your computer, and only the baseline is committed. A run's score is the reference for the next change, so record it in the phase notes when a baseline changes.
+
+---
+
+## 15. Key decisions
 
 | Decision | Choice | Where recorded |
 |---|---|---|
