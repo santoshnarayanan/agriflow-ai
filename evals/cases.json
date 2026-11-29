@@ -179,5 +179,18 @@
         "your documents"
       ]
     ]
+  },
+  {
+    "id": "assistant_crop_sown_check",
+    "screen": "assistant",
+    "farm": "Green Valley",
+    "question": "Is wheat sown on Plot A, and when was it sown?",
+    "must_contain": [
+      "wheat",
+      "2026"
+    ],
+    "expect_tools": [
+      "list_crops"
+    ]
   }
 ]

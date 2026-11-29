@@ -434,8 +434,7 @@ About a third less, with no change in results.
 - A page-citation rule was too strict about spacing (`p.5` and `p. 5`). The rule now accepts both. The answer itself was correct.
 - Voyage's three-requests-a-minute limit applies across separate runs, not just within one. Wait about a minute and a half between runs that use embeddings.
 
-**Known gap (not yet fixed)**
-- Sometimes the assistant answers a question about a field's crops without calling `list_crops`, and says it didn't check. The `assistant_crop_plot_a` case passes, but this can happen on other questions. Next step: tell the assistant to look up a field's crops before saying what is planted.
+**Crop lookup fixed (30 November 2026).** The assistant now checks a field's crops with list_crops before saying what is or is not planted. A second crop case (assistant_crop_sown_check) was added, and the fertilizer question also looks up crops. The gate passed 16 of 16, at an estimated $0.0037, and the baseline holds all 16 cases.
 
 ---
 

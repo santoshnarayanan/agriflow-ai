@@ -25,6 +25,8 @@ class FarmAgent:
         system = AGRONOMIST_RULES + (
             "\n\nYou can look up the user's data with the tools. "
             "Call a tool whenever you need a fact, rather than guessing. "
+            "Before saying what is or is not planted on a field, call list_crops for that field. "
+            "Never say you did not check when a tool could have answered. "
             "For general farming guidance, use search_knowledge, and cite the document and page "
             "of any passage you rely on. If it finds nothing, say that your documents do not cover "
             "the question, then give general guidance and label it clearly as general knowledge, "

@@ -2,6 +2,7 @@
   "description": "Case ids that passed in the last accepted run.",
   "passed": [
     "assistant_crop_plot_a",
+    "assistant_crop_sown_check",
     "assistant_fertilizer_cited",
     "assistant_general_labelled",
     "assistant_hectares",
