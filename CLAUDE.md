@@ -32,6 +32,7 @@ Full vision: `project-knowledge/Project Envison.txt`. Background documents are i
 5. Set `max_tokens` explicitly on every request. Cap output with `AGRIFLOW_MAX_OUTPUT_TOKENS`.
 6. Do not send `temperature`, `top_p`, `top_k`, `budget_tokens`, or assistant prefill. They are removed or rejected on current models.
 7. Never print, log, or paste the API key. Load it only from the environment.
+8. Cache what repeats: instructions, tool lists and documents sent with many questions use `cache_control`. Measure any cost change with the evaluation set (`python -m evals --live`) and keep all cases passing.
 
 ## Architecture layers
 - `domain/`: pure models (Farm, Field, Crop). No I/O.

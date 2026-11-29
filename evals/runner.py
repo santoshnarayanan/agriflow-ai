@@ -13,7 +13,7 @@ from typing import Any
 
 from agriflow.agents.farm_agent import FarmAgent
 from agriflow.agents.tools import ToolExecutor
-from agriflow.claude.client import stream_reply
+from agriflow.claude.client import capture_usage, stream_reply
 from agriflow.config import settings
 from agriflow.db.session import get_session_factory
 from agriflow.repositories.crop_repository import CropRepository
@@ -111,6 +111,14 @@ def run_one(case: dict[str, Any], ctx: Context) -> dict[str, Any]:
     raise ValueError(f"unknown screen {screen!r}")
 
 
+def summarise_usage(records: list[dict[str, Any]]) -> dict[str, Any]:
+    """Add up the Claude calls made for one case."""
+    keys = ["input_tokens", "output_tokens", "cache_read_tokens", "cache_write_tokens", "cost_usd"]
+    totals = {k: sum(r[k] for r in records) for k in keys}
+    totals["calls"] = len(records)
+    return totals
+
+
 def _pages_from_text(text: str) -> list[int]:
     """The assistant returns text, so page numbers are read from phrases like 'p. 5' or 'page 5'."""
     import re
@@ -133,7 +141,9 @@ def run_all(case_ids: list[str] | None = None) -> dict[str, Any]:
                 results.append({"id": case["id"], "status": "skipped", "reasons": [reason]})
                 continue
             try:
-                outcome = run_one(case, ctx)
+                with capture_usage() as calls:
+                    outcome = run_one(case, ctx)
+                outcome["usage"] = summarise_usage(calls)
             except Exception as exc:  # noqa: BLE001 - one failing case must not stop the whole run
                 results.append(
                     {
@@ -165,6 +175,7 @@ def run_all(case_ids: list[str] | None = None) -> dict[str, Any]:
         "failed": sum(r["status"] == "failed" for r in results),
         "skipped": sum(r["status"] == "skipped" for r in results),
         "errors": sum(r["status"] == "error" for r in results),
+        "cost_usd": round(sum(r.get("usage", {}).get("cost_usd", 0.0) for r in results), 6),
         "results": results,
     }
     return summary
@@ -191,4 +202,5 @@ def main() -> None:
         detail = "; ".join(r["reasons"]) if r["reasons"] else ""
         print(f"{r['status']:8} {r['id']:28} {detail}")
     print(f"\npassed {summary['passed']}, failed {summary['failed']}, skipped {summary['skipped']}")
+    print(f"estimated Claude cost for this run: ${summary['cost_usd']:.4f}")
     print(f"results written to {out}")

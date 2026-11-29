@@ -387,6 +387,31 @@ The result files are in `evals/results/` (not committed):
 
 **Not scored yet.** The answers were checked by rules only, so wording and reasoning aren't judged. AI judging with spot checks is the next evaluation step.
 
+**Cost measurement and prompt caching (live, 29 November 2026)**
+
+Every Claude call now records its input, output, cached-read and cached-write tokens, and an estimated cost. The evaluation runner adds these up per case and per run.
+
+| Run | Estimated cost | Passed |
+|---|---|---|
+| Baseline, before caching | $0.0046 | 14 of 14 |
+| After caching | $0.0031 | 14 of 14 |
+
+About a third less, with no change in results.
+
+**What caching does here**
+- **Soil report:** the same 3,459-token report is sent with each question. The first question writes it to the cache, and the next four read it, at about a tenth of the input price. Those four cases fell from around $0.0004 each to under $0.0002.
+- **Assistant tool loop:** the instructions and the tool list are the same on every round, so rounds after the first read them from the cache (about 3,200 tokens on the fertilizer and crop cases).
+- **Not cached:** knowledge base passages and chat history. They differ for each question, so caching them wouldn't reuse anything.
+
+**Points to keep in mind**
+- The cache lasts five minutes, so the savings depend on questions arriving close together. Cases run back to back benefit most.
+- Answer length varies from run to run, so a single run can move a case up or down slightly. The total over the set is the more reliable figure.
+- The cache write costs slightly more than a normal input, so caching only pays off when the same content is reused.
+
+**Still to do in Phase 9:** the nightly batch, the eval gate on every change, token counting and photo resizing, the Phase 8 search cost on an empty knowledge base, and effort settings per feature.
+
+---
+
 **To revisit (noted during Phase 8 testing)**
 - Token cost of the farm assistant: each tool or knowledge search adds a full round trip, so a question that searches an empty knowledge base costs more than a general answer would. Options: leave `search_knowledge` out of the tool list when no documents exist, limit searches to one per question, and use prompt caching for the stable instructions and tool list. Measure the cost per question in the evaluation set before and after.
 - Assistant answers when no document matches: test whether it answers from general knowledge and labels that clearly, instead of stopping at "the documents do not cover it".
