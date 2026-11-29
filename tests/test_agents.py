@@ -312,3 +312,26 @@ def test_assistant_calls_turn_thinking_off_and_use_the_agent_limit(monkeypatch):
     assert sent["thinking"] == {"type": "disabled"}
     assert sent["output_config"] == {"effort": "low"}
     assert sent["max_tokens"] == settings.max_agent_tokens
+
+
+# --- The tool-round limit applies per question (simulated, no credits) ---------
+
+def test_tool_round_limit_resets_for_each_question(services, monkeypatch):
+    monkeypatch.setattr(settings, "max_tool_rounds", 5)
+
+    tool_round = _reply("tool_use", _tool_use("list_farms", {}))
+    answer = _reply("end_turn", _text("Here is the answer."))
+
+    replies = []
+    for _ in range(5):                 # questions 1 to 5: one tool round, then an answer
+        replies += [tool_round, answer]
+    replies += [tool_round] * (settings.max_tool_rounds + 1)  # question 6: never stops asking for tools
+    replies += [answer]                # question 7: a normal answer again
+
+    remaining = iter(replies)
+    monkeypatch.setattr(farm_agent_module, "create_message", lambda *a, **k: next(remaining))
+
+    agent = FarmAgent(ToolExecutor(*services))
+    stop_reasons = [agent.answer(f"question {n}").stop_reason for n in range(1, 8)]
+
+    assert stop_reasons == ["end_turn"] * 5 + ["tool_limit", "end_turn"]

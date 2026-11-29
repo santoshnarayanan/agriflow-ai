@@ -97,6 +97,58 @@ Part A covers what we've already built (Phases 1 to 7). Part B covers what's pla
 
 ---
 
+### 9. Embeddings and vector search (Phase 8)
+
+**What it is:** an embedding model turns text into a list of numbers (here 1,024 of them) so that passages with similar meaning get similar numbers. A question is embedded the same way, and the closest passages are found by comparing numbers (cosine distance). Documents and questions must use the same model, and they use different input types (`document` and `query`), as the model expects.
+
+**Where in the code:** `embeddings/voyage.py` (the only place Voyage is called), `repositories/knowledge_repository.py` (the search), `db/models.py` (the vector column and index).
+
+**Exercise:** raise `AGRIFLOW_MIN_SIMILARITY` to 0.9 and ask a question the document covers. The answer should be refused, which shows how strict the threshold is.
+
+**Common mistake:** mixing embedding models. Vectors from different models can't be compared, so every document must be embedded with the same model as the questions.
+
+### 10. Retrieval-augmented generation (Phase 8)
+
+**What it is:** before Claude answers, the app searches your documents for the passages most relevant to the question, and Claude answers from those passages only. Retrieval means Claude doesn't need every document in each request, and the answer can cite where each fact came from. If no passage is close enough, the app refuses without calling Claude.
+
+**Where in the code:** `knowledge/chunking.py` (splitting), `services/knowledge_service.py` (search, threshold, answer), `ask_with_passages` in `claude/client.py` (the answer).
+
+**Exercise:** upload the Kentucky wheat guide and ask "What stand density is adequate?" Check that the cited page matches the passage text.
+
+**Common mistake:** trusting an answer without checking the sources. Retrieval can pick a passage that is related but not the one the answer needs, so compare the cited passage with the answer.
+
+### 11. Prompt caching (Phase 9)
+
+**What it is:** if the start of a request is identical to an earlier one, Claude can reuse the stored processing for that start, instead of reading it again. You mark the end of the repeated part with `cache_control`. Reading from the cache costs about a tenth of the normal input price, and writing to it costs more than normal, once. The cache lasts about five minutes. Caching works on the whole prefix, in this order: tools, then system instructions, then messages. Any change earlier in the prefix stops later parts from being cached.
+
+**Where in the code:** `cached_text` and the tool loop in `create_message`, and the document block in `ask_with_document`, both in `claude/client.py`.
+
+**Exercise:** run the soil report cases together, and compare `cache_write_tokens` on the first case with `cache_read_tokens` on the next four in `evals/results/`.
+
+**Common mistake:** putting something that changes, such as a timestamp or the question, before the part you want cached. That breaks the match, and the cache is never used.
+
+### 12. Measuring tokens and cost (Phase 9)
+
+**What it is:** each response reports how many input, output and cached tokens were used. The app records those per call, works out the cost from the price per million tokens, and adds the numbers up per evaluation case. Cached reads and writes are counted separately, because they are priced differently.
+
+**Where in the code:** `log_usage` and `capture_usage` in `claude/client.py`, and `summarise_usage` in `evals/runner.py`.
+
+**Exercise:** run one evaluation case and open its entry in the results file. Find the number of calls, and check that the cost matches the token counts and the prices.
+
+**Common mistake:** comparing one run's cost with another's without checking answer length. Output length varies between runs, so use the total over the whole set.
+
+### 13. Evaluation with fixed facts (Phase 9)
+
+**What it is:** a set of fixed questions, each with facts that must or must not appear in the answer, a page that should be cited, or a refusal that is expected. Facts are checked by rules, so the result is the same each time. A fixture (a file with known contents) makes expected answers certain. The first full run is the baseline, and later changes must keep the baseline passing.
+
+**Where in the code:** `evals/cases.json` (the questions), `evals/scoring.py` (the rules), `evals/fixtures/` (the known documents), `evals/runner.py` (runs the cases against the real services).
+
+**Exercise:** change one expected fact in `cases.json`, such as the pH value, and run that case. It should fail, and the reason should be printed.
+
+**Common mistake:** writing expected facts that are too loose, such as a single common word, which passes whatever the answer says.
+
+---
+
 ## Part B: Planned concepts
 
 | Phase | Concept | What to learn | Exercise |
