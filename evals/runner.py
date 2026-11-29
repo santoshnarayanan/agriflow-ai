@@ -132,7 +132,18 @@ def run_all(case_ids: list[str] | None = None) -> dict[str, Any]:
             if reason:
                 results.append({"id": case["id"], "status": "skipped", "reasons": [reason]})
                 continue
-            outcome = run_one(case, ctx)
+            try:
+                outcome = run_one(case, ctx)
+            except Exception as exc:  # noqa: BLE001 - one failing case must not stop the whole run
+                results.append(
+                    {
+                        "id": case["id"],
+                        "screen": case["screen"],
+                        "status": "error",
+                        "reasons": [f"{type(exc).__name__}: {str(exc)[:200]}"],
+                    }
+                )
+                continue
             passed, reasons = score(
                 case, outcome["answer"], outcome["pages"], outcome["tools"], outcome["found"]
             )
@@ -153,6 +164,7 @@ def run_all(case_ids: list[str] | None = None) -> dict[str, Any]:
         "passed": sum(r["status"] == "passed" for r in results),
         "failed": sum(r["status"] == "failed" for r in results),
         "skipped": sum(r["status"] == "skipped" for r in results),
+        "errors": sum(r["status"] == "error" for r in results),
         "results": results,
     }
     return summary

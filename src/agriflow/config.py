@@ -53,6 +53,11 @@ class Settings(BaseSettings):
     )
     # Must match the model's output size. voyage-4 returns 1024 numbers per passage.
     embedding_dimensions: int = 1024
+    # Minimum seconds between Voyage requests. Without a payment method Voyage allows 3 requests a minute,
+    # so 21 seconds keeps us under that limit.
+    voyage_min_interval_seconds: float = Field(
+        default=21.0, validation_alias=_names("AGRIFLOW_VOYAGE_MIN_INTERVAL_SECONDS", "voyage_min_interval_seconds")
+    )
     # Passages are cut to about this many characters, with a small overlap between neighbours.
     chunk_chars: int = Field(default=900, validation_alias=_names("AGRIFLOW_CHUNK_CHARS", "chunk_chars"))
     # Passages scoring below this similarity are treated as not relevant. Tune with evals (Phase 9).

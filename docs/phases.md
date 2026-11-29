@@ -359,7 +359,33 @@ flowchart TB
 - Results are saved to `evals/results/` (not committed).
 - Tests check the cases and the scoring without calling Claude (`tests/test_evals.py`).
 
-**Not yet run live.** The first live run is a baseline. Its cost is a few rupees at most.
+**Baseline (live, 29 November 2026)**
+
+Result: **14 of 14 cases passed**, with 0 failed and 0 errors. The model was Haiku 5.5 for Claude, and Voyage `voyage-4` for embeddings.
+
+| Screen | Cases | Passed | What is checked |
+|---|---|---|---|
+| Knowledge base | 4 | 4 | Page 5 or 6 cited for the fertilizer question, stand threshold of 25 plants per square foot, nitrogen rates, and a refusal for the rainfall question |
+| Assistant | 3 | 3 | Hectares from the database (`list_fields`), the crop on Plot A (`list_crops`), and a cited fertilizer answer (`search_knowledge`) |
+| Soil report | 5 | 5 | Exact values from the fixture (pH 6.2 and 8.2, phosphorus 48 ppm), no fertilizer recommended for Field 5342, and a refusal for the rainfall question |
+| Chat | 2 | 2 | General pH guidance, and the crop on Plot A with a farm selected |
+
+The result files are in `evals/results/` (not committed):
+- `run-20261129-215726.json`: first run. 9 passed, and 5 errored because Voyage limited requests (see below).
+- `run-20261129-220219.json`: the 5 cases that errored, re-run after the pause was added. All 5 passed.
+
+**What was done in this testing**
+
+1. **Ran the full set live.** The runner calls the real services and scores each answer against its rules. Calling Claude requires `--live`.
+2. **Found a limit on Voyage.** Without a payment method, Voyage allows 3 requests a minute. The knowledge base cases each make one request, so 5 of the 14 failed with a rate-limit error. The soil report, assistant and chat cases were not affected.
+3. **Made the runner resilient.** A failing case is now recorded as an error and the run carries on, rather than stopping. The runner also prints a count of errors.
+4. **Paused between Voyage requests.** The embedding client now waits so requests are at least 21 seconds apart (`AGRIFLOW_VOYAGE_MIN_INTERVAL_SECONDS`). That stays under the limit without adding a payment method. The Voyage activity shows 14 requests and 7,567 tokens, well within the 200 million free tokens for `voyage-4`.
+5. **Re-ran the five cases** with the pause. All five passed.
+6. **Checked the code.** Tests pass (110), and lint is clean.
+
+**What the baseline is for.** It's the score every Phase 9 change is compared against. The cost work (caching, search limits, token counting, batches) must keep these 14 passing, and the cost per question should be measured on the same set before and after.
+
+**Not scored yet.** The answers were checked by rules only, so wording and reasoning aren't judged. AI judging with spot checks is the next evaluation step.
 
 **To revisit (noted during Phase 8 testing)**
 - Token cost of the farm assistant: each tool or knowledge search adds a full round trip, so a question that searches an empty knowledge base costs more than a general answer would. Options: leave `search_knowledge` out of the tool list when no documents exist, limit searches to one per question, and use prompt caching for the stable instructions and tool list. Measure the cost per question in the evaluation set before and after.
