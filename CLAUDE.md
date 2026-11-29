@@ -20,6 +20,7 @@ Full vision: `project-knowledge/Project Envison.txt`. Background documents are i
 - First Claude call: `python scripts/hello_claude.py`
 - API (phase 2+): `uvicorn agriflow.api.main:app --reload`
 - Frontend (phase 5+): `cd frontend` then `npm install` then `npm run dev`
+- Evaluation set (phase 9+): `python -m evals --live` (calls Claude, spends credits); one case: `python -m evals --live --case ID`. Without `--live` it does nothing.
 - Knowledge base (phase 8+): upload a PDF at `/knowledge/documents`, then ask at `/knowledge/ask`, both in the `/docs` page
 
 ## Claude usage rules (cost and exam discipline)

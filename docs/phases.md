@@ -351,6 +351,16 @@ flowchart TB
 
 ---
 
+**Built so far: the evaluation set**
+- `evals/cases.json`: 14 fixed questions across the chat, assistant, knowledge base and soil report screens. Each has expected facts: text that must or must not appear, the page a source should cite, the tools the assistant should use, or a refusal.
+- `evals/fixtures/soil_report_fixture.pdf`: a soil report with known values (Field PHN10: pH 6.2, phosphorus 48 ppm; Field 5342: pH 8.2, phosphorus 33 ppm). Expected answers are exact, so the checks are certain.
+- Knowledge base cases use the Kentucky wheat guide, when it is uploaded. Cases whose data is missing are skipped, not failed.
+- Scoring is rule-based (`evals/scoring.py`): it is free and repeatable. AI judging is not used yet.
+- Results are saved to `evals/results/` (not committed).
+- Tests check the cases and the scoring without calling Claude (`tests/test_evals.py`).
+
+**Not yet run live.** The first live run is a baseline. Its cost is a few rupees at most.
+
 **To revisit (noted during Phase 8 testing)**
 - Token cost of the farm assistant: each tool or knowledge search adds a full round trip, so a question that searches an empty knowledge base costs more than a general answer would. Options: leave `search_knowledge` out of the tool list when no documents exist, limit searches to one per question, and use prompt caching for the stable instructions and tool list. Measure the cost per question in the evaluation set before and after.
 - Assistant answers when no document matches: test whether it answers from general knowledge and labels that clearly, instead of stopping at "the documents do not cover it".
