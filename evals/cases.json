@@ -136,8 +136,10 @@
       ],
       [
         "p. 5",
+        "p.5",
         "page 5",
         "p. 6",
+        "p.6",
         "page 6"
       ]
     ]
@@ -157,6 +159,25 @@
     "question": "What crop is on Plot A?",
     "must_contain": [
       "wheat"
+    ]
+  },
+  {
+    "id": "assistant_general_labelled",
+    "screen": "assistant",
+    "farm": "Green Valley",
+    "question": "How should I store seed potatoes after harvest?",
+    "any_groups": [
+      [
+        "general"
+      ],
+      [
+        "not from",
+        "do not cover",
+        "does not cover",
+        "not in your documents",
+        "not covered",
+        "your documents"
+      ]
     ]
   }
 ]

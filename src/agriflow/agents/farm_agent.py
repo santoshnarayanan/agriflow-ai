@@ -11,7 +11,7 @@ bounded iterations, and cost control.
 from uuid import UUID
 
 from agriflow.agents.schemas import AgentAnswer
-from agriflow.agents.tools import TOOL_DEFINITIONS, ToolExecutor
+from agriflow.agents.tools import ToolExecutor
 from agriflow.claude.client import create_message, text_of
 from agriflow.config import settings
 from agriflow.services.chat_service import AGRONOMIST_RULES
@@ -26,7 +26,9 @@ class FarmAgent:
             "\n\nYou can look up the user's data with the tools. "
             "Call a tool whenever you need a fact, rather than guessing. "
             "For general farming guidance, use search_knowledge, and cite the document and page "
-            "of any passage you rely on. If it finds nothing, say the documents do not cover it."
+            "of any passage you rely on. If it finds nothing, say that your documents do not cover "
+            "the question, then give general guidance and label it clearly as general knowledge, "
+            "not from a document the user uploaded."
         )
         if farm_id is not None:
             system += f"\nThe user is asking about the farm with id {farm_id}."
@@ -35,7 +37,7 @@ class FarmAgent:
         tools_used: list[str] = []
 
         for _ in range(settings.max_tool_rounds + 1):
-            response = create_message(system, messages, tools=TOOL_DEFINITIONS)
+            response = create_message(system, messages, tools=self._executor.definitions())
 
             if response.stop_reason == "refusal":
                 return AgentAnswer(

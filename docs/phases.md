@@ -419,7 +419,27 @@ About a third less, with no change in results.
 - The gate runs by hand before a change is merged. Running it automatically on every push needs a CI service with the API keys stored as secrets, which is a later step.
 - Tests check the comparison rules and the baseline file (`tests/test_gate.py`) without calling Claude.
 
-**To revisit (noted during Phase 8 testing)**
+**Built: the rest of Phase 9 (30 November 2026)**
+
+- **No search when the knowledge base is empty.** `ToolExecutor.definitions()` leaves out `search_knowledge` when no document is stored, so a question takes one round instead of two. The two `to revisit` items from Phase 8 are now built.
+- **General answers are labelled.** When no passage matches, the assistant says the documents do not cover the question, gives general guidance, and labels it as general knowledge. Case `assistant_general_labelled` checks this.
+- **Effort set for every feature.** Chat and structured answers (recommendations and photo checks) now use thinking off and low effort, like the document, passage and tool features. The live gate passed after the change, with the cost falling to $0.0030 for the set.
+- **Photo preparation.** Photos whose longest side is over 1,024 pixels are shrunk before sending. A 3,000 by 2,000 test photo fell from 4,733 input tokens to 954, measured with the live token-count call, an 80% reduction. Pillow is now a declared dependency.
+- **Nightly batch of field recommendations.** `python -m agriflow.batch submit` sends one batch request per field at the batch price, and `collect` saves each result after it ends. Each result is checked against the same recommendation format as the live call. Results are stored in `batch_runs/`, which is git-ignored.
+- **Gate baseline extended.** The baseline now holds the 15 cases that pass, including the labelling case.
+- **Batch verified live.** A one-field batch was submitted, ended, and saved a valid recommendation. The cost log applies the batch discount (half price), so the estimate matches the batch rate. Confirm the batch charge on the Console Usage page.
+
+**Found and fixed during live testing**
+- The first batch request failed: the batch API needs the output schema to be closed (`additionalProperties` set to false). The fix is in place, and a test now checks it.
+- A page-citation rule was too strict about spacing (`p.5` and `p. 5`). The rule now accepts both. The answer itself was correct.
+- Voyage's three-requests-a-minute limit applies across separate runs, not just within one. Wait about a minute and a half between runs that use embeddings.
+
+**Known gap (not yet fixed)**
+- Sometimes the assistant answers a question about a field's crops without calling `list_crops`, and says it didn't check. The `assistant_crop_plot_a` case passes, but this can happen on other questions. Next step: tell the assistant to look up a field's crops before saying what is planted.
+
+---
+
+**Resolved from the Phase 8 notes (built 30 November 2026)**
 - Token cost of the farm assistant: each tool or knowledge search adds a full round trip, so a question that searches an empty knowledge base costs more than a general answer would. Options: leave `search_knowledge` out of the tool list when no documents exist, limit searches to one per question, and use prompt caching for the stable instructions and tool list. Measure the cost per question in the evaluation set before and after.
 - Assistant answers when no document matches: test whether it answers from general knowledge and labels that clearly, instead of stopping at "the documents do not cover it".
 

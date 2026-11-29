@@ -336,3 +336,32 @@ def test_tool_round_limit_resets_for_each_question(services, monkeypatch):
     stop_reasons = [agent.answer(f"question {n}").stop_reason for n in range(1, 8)]
 
     assert stop_reasons == ["end_turn"] * 5 + ["tool_limit", "end_turn"]
+
+
+# --- The search tool is offered only when there is something to search ---------
+
+class _EmptyKnowledge(_FakeKnowledge):
+    def has_documents(self):
+        return False
+
+
+class _FilledKnowledge(_FakeKnowledge):
+    def has_documents(self):
+        return True
+
+
+def test_search_tool_is_left_out_when_knowledge_base_is_empty(services):
+    executor = ToolExecutor(*services, knowledge=_EmptyKnowledge([]))
+    names = [t["name"] for t in executor.definitions()]
+    assert "search_knowledge" not in names
+    assert "list_farms" in names
+
+
+def test_search_tool_is_offered_when_documents_exist(services):
+    executor = ToolExecutor(*services, knowledge=_FilledKnowledge([]))
+    assert "search_knowledge" in [t["name"] for t in executor.definitions()]
+
+
+def test_search_tool_is_left_out_without_a_knowledge_service(services):
+    executor = ToolExecutor(*services)
+    assert "search_knowledge" not in [t["name"] for t in executor.definitions()]

@@ -1,0 +1,101 @@
+"""Nightly field recommendations as one Message Batch.
+
+A batch costs about half the normal price, and it can take up to 24 hours. So the job is
+two steps: submit (once a night), then collect (later, after the batch has ended).
+Every result is checked against FieldRecommendation before it is saved.
+"""
+
+import json
+from datetime import datetime
+from pathlib import Path
+from typing import Any
+from uuid import UUID
+
+from agriflow.agents.schemas import FieldRecommendation
+from agriflow.claude.client import (
+    BATCH_DISCOUNT,
+    batch_results,
+    batch_status,
+    log_usage,
+    submit_batch,
+)
+from agriflow.config import settings
+from agriflow.services.recommendation_service import RecommendationService
+
+RUNS_DIR = Path(__file__).resolve().parents[3] / "batch_runs"
+LAST_BATCH_FILE = RUNS_DIR / "last_batch.json"
+
+
+def build_requests(service: RecommendationService, field_ids: list[UUID]) -> list[dict[str, Any]]:
+    """One Messages request per field. custom_id is the field id, so results can be matched."""
+    schema = FieldRecommendation.model_json_schema()
+    # The batch API requires the object to be closed: no fields beyond those declared.
+    schema["additionalProperties"] = False
+    return [
+        {
+            "custom_id": str(field_id),
+            "params": {
+                "model": settings.model,
+                "max_tokens": settings.max_structured_tokens,
+                "thinking": {"type": "disabled"},
+                "output_config": {
+                    "effort": "low",
+                    "format": {"type": "json_schema", "schema": schema},
+                },
+                "system": service.system_prompt(),
+                "messages": [{"role": "user", "content": service.field_context(field_id)}],
+            },
+        }
+        for field_id in field_ids
+    ]
+
+
+def submit(service: RecommendationService, field_ids: list[UUID]) -> str:
+    """Send the batch and remember its id, so collect knows which batch to read."""
+    requests = build_requests(service, field_ids)
+    batch_id = submit_batch(requests)
+    RUNS_DIR.mkdir(exist_ok=True)
+    LAST_BATCH_FILE.write_text(
+        json.dumps(
+            {
+                "batch_id": batch_id,
+                "submitted_at": datetime.now().isoformat(timespec="seconds"),
+                "field_ids": [str(f) for f in field_ids],
+            },
+            indent=2,
+        ),
+        encoding="utf-8",
+    )
+    return batch_id
+
+
+def collect() -> dict[str, Any]:
+    """Read the last batch. Returns a summary, or the current status if it has not ended."""
+    if not LAST_BATCH_FILE.exists():
+        raise FileNotFoundError("No batch has been submitted yet. Run the submit step first.")
+    info = json.loads(LAST_BATCH_FILE.read_text(encoding="utf-8"))
+    status = batch_status(info["batch_id"])
+    if status != "ended":
+        return {"batch_id": info["batch_id"], "status": status, "saved": 0, "errors": []}
+
+    out_dir = RUNS_DIR / info["batch_id"]
+    out_dir.mkdir(parents=True, exist_ok=True)
+    saved, errors = 0, []
+    for item in batch_results(info["batch_id"]):
+        field_id = item.custom_id
+        result = item.result
+        if result.type != "succeeded":
+            detail = str(getattr(result, "error", ""))[:300]
+            errors.append({"field_id": field_id, "reason": result.type, "detail": detail})
+            continue
+        message = result.message
+        text = "".join(b.text for b in message.content if getattr(b, "type", None) == "text")
+        log_usage(settings.model, message.usage, discount=BATCH_DISCOUNT)
+        try:
+            recommendation = FieldRecommendation.model_validate_json(text)
+        except ValueError as exc:  # a reply that does not fit the format is recorded, not saved
+            errors.append({"field_id": field_id, "reason": f"did not match the format: {exc}"[:200]})
+            continue
+        (out_dir / f"{field_id}.json").write_text(recommendation.model_dump_json(indent=2), encoding="utf-8")
+        saved += 1
+    return {"batch_id": info["batch_id"], "status": status, "saved": saved, "errors": errors}

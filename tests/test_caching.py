@@ -77,3 +77,14 @@ def test_capture_records_cache_tokens_per_call():
     assert records[0]["cache_read_tokens"] == 900
     assert records[0]["input_tokens"] == 100
     assert records[0]["cost_usd"] > 0
+
+
+def test_batch_discount_halves_the_logged_cost():
+    from agriflow.claude.client import BATCH_DISCOUNT
+
+    usage = SimpleNamespace(input_tokens=1000, output_tokens=200, cache_read_input_tokens=0, cache_creation_input_tokens=0)
+    with capture_usage() as normal:
+        log_usage(MODEL, usage)
+    with capture_usage() as batched:
+        log_usage(MODEL, usage, discount=BATCH_DISCOUNT)
+    assert batched[0]["cost_usd"] == pytest.approx(normal[0]["cost_usd"] * 0.5)

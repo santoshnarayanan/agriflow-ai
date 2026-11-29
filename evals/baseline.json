@@ -3,6 +3,7 @@
   "passed": [
     "assistant_crop_plot_a",
     "assistant_fertilizer_cited",
+    "assistant_general_labelled",
     "assistant_hectares",
     "chat_farm_crop",
     "chat_general_ph",

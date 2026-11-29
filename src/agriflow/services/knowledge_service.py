@@ -56,6 +56,10 @@ class KnowledgeService:
             pages=len({p.page for p in passages}),
         )
 
+    def has_documents(self) -> bool:
+        """True when at least one document is stored. Used to skip the search tool when empty."""
+        return bool(self._repo.list_documents())
+
     def list_documents(self) -> list[DocumentSummary]:
         return self._repo.list_documents()
 

@@ -81,7 +81,10 @@ def capture_usage() -> Iterator[list[dict]]:
         _captured.reset(token)
 
 
-def log_usage(model: str, usage: Any = None) -> None:
+BATCH_DISCOUNT = 0.5  # Message Batches are billed at half the normal price
+
+
+def log_usage(model: str, usage: Any = None, discount: float = 1.0) -> None:
     """Log one call's tokens and estimated cost, and add it to any open capture block.
 
     usage is the SDK's usage object from a response. None means a mock call with no tokens.
@@ -90,7 +93,7 @@ def log_usage(model: str, usage: Any = None) -> None:
     output_tokens = getattr(usage, "output_tokens", 0) or 0
     cache_read = getattr(usage, "cache_read_input_tokens", 0) or 0
     cache_write = getattr(usage, "cache_creation_input_tokens", 0) or 0
-    cost = estimate_cost_usd(model, input_tokens, output_tokens, cache_read, cache_write)
+    cost = discount * estimate_cost_usd(model, input_tokens, output_tokens, cache_read, cache_write)
     log.info(
         "model=%s in=%d out=%d cache_read=%d cache_write=%d est_cost_usd=%.6f",
         model, input_tokens, output_tokens, cache_read, cache_write, cost,
@@ -124,9 +127,12 @@ def stream_reply(system: str, messages: list[dict], model: str | None = None) ->
         return
 
     try:
+        # Chat answers are short and well defined: thinking off and low effort keep cost down.
         with get_client().messages.stream(
             model=model,
             max_tokens=settings.max_output_tokens,
+            thinking={"type": "disabled"},
+            output_config={"effort": "low"},
             system=system,
             messages=messages,
         ) as stream:
@@ -154,9 +160,12 @@ def parse_structured(
         log_usage(model)
         return mock_structured(output_format)
 
+    # Structured answers have a fixed shape and a clear task: thinking off, low effort.
     response = get_client().messages.parse(
         model=model,
         max_tokens=settings.max_structured_tokens,
+        thinking={"type": "disabled"},
+        output_config={"effort": "low"},
         system=system,
         messages=messages,
         output_format=output_format,
@@ -309,3 +318,39 @@ def ask_with_passages(
     if response.stop_reason == "max_tokens":
         raise ModelReplyError("The answer was too long for one reply. Try a narrower question.")
     return text_of(response.content)
+
+
+def submit_batch(requests: list[dict[str, Any]]) -> str:
+    """Send many requests as one Message Batch, at the batch price. Returns the batch id.
+
+    Each request has a custom_id (we use the field id) and params (a normal Messages request).
+    Results arrive later, in any order, so match them by custom_id.
+    """
+    if settings.mock_claude:
+        return "mock-batch"
+    batch = get_client().messages.batches.create(requests=requests)
+    return batch.id
+
+
+def batch_status(batch_id: str) -> str:
+    """Return 'in_progress', 'canceling' or 'ended'."""
+    if settings.mock_claude:
+        return "ended"
+    return get_client().messages.batches.retrieve(batch_id).processing_status
+
+
+def batch_results(batch_id: str) -> list[Any]:
+    """Return every result of an ended batch. Each has custom_id and result.type."""
+    if settings.mock_claude:
+        return []
+    return list(get_client().messages.batches.results(batch_id))
+
+
+def count_input_tokens(system: str, messages: list[dict], model: str | None = None) -> int:
+    """Count the input tokens a request would use, without asking for a reply."""
+    model = model or settings.model
+    if settings.mock_claude:
+        # Rough stand-in for tests: about four characters per token.
+        return len(system + str(messages)) // 4
+    response = get_client().messages.count_tokens(model=model, system=system, messages=messages)
+    return response.input_tokens

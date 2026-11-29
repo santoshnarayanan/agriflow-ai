@@ -294,7 +294,8 @@ flowchart TB
     ui -->|multipart upload, optional field| route[API route]
     route --> check[Check the file signature and size<br/>JPEG, PNG or WebP, up to 5 MB]
     check -->|not an image or too large| err1[422: upload a JPEG, PNG or WebP]
-    check -->|valid| ctx[Optional: read the field and its crops<br/>from PostgreSQL]
+    check -->|valid| shrink[Shrink the photo if its longest side is over 1024 pixels]
+    shrink --> ctx[Optional: read the field and its crops<br/>from PostgreSQL]
     ctx --> build[Build the request: image block,<br/>field context, diagnosis instructions]
     build --> claude{{Claude Haiku 5.5 vision<br/>describes the photo and gives<br/>likely issues and next steps}}
     claude --> check2[Check the reply against DiagnosisAssessment]
@@ -314,6 +315,8 @@ flowchart TB
 | Validate the reply | Our code |
 
 ### 10.4 Farm assistant (Assistant screen)
+
+The search tool is offered to Claude only when the knowledge base holds at least one document. With an empty knowledge base, a question takes one round instead of two. When no passage matches, the assistant says so and labels its answer as general knowledge.
 
 Claude can call four read-only tools in a loop. Each tool call is checked by our code before it runs, and the loop stops after five rounds.
 
@@ -496,8 +499,10 @@ flowchart TB
 | Output limits per feature | Chat 512, structured 1500, documents 1500 | settings | In use |
 | Usage and cost logging | Every call | `log_usage` | In use |
 | Mock mode | Tests and layout checks, no credits | `mock.py` | In use |
-| Prompt caching | Repeated instructions | not yet | Phase 9 |
-| Message Batches | Bulk jobs at lower cost | not yet | Phase 9 |
+| Prompt caching | Instructions, tool list and soil report document | in use | Phase 9 |
+| Token counting | Checking a photo's size before and after shrinking | in use | Phase 9 |
+| Effort settings | Low effort with thinking off for chat, structured answers, documents, passages and tools | in use | Phase 9 |
+| Message Batches | Nightly field recommendations at half the price | in use | Phase 9 |
 | Files API | Upload a report once and reuse it | not yet | Phase 9 |
 | Memory tool | Per-farm preferences | not yet | Phase 13 |
 | MCP server | Farm data for Claude Desktop | not yet | Phase 11 |
@@ -526,6 +531,9 @@ Where each part of the Claude tooling and the RAG pipeline lives. Links are rela
 | Soil report | [services/soil_report_service.py](../src/agriflow/services/soil_report_service.py) | Whole PDF sent to Claude, answer with page citations |
 | Upload checks | [documents/validation.py](../src/agriflow/documents/validation.py), [documents/schemas.py](../src/agriflow/documents/schemas.py) | Checks by file content, and the diagnosis and report shapes |
 | Routes | [api/routes/chat.py](../src/agriflow/api/routes/chat.py), [api/routes/agent.py](../src/agriflow/api/routes/agent.py), [api/routes/documents.py](../src/agriflow/api/routes/documents.py) | HTTP endpoints for chat, assistant, recommendations, photo and soil report |
+| Nightly batch | [batch/recommendations.py](../src/agriflow/batch/recommendations.py), [batch/__main__.py](../src/agriflow/batch/__main__.py) | Builds one request per field, submits the batch, collects and checks the results |
+| Token counting | [claude/client.py](../src/agriflow/claude/client.py) (`count_input_tokens`) | Counts input tokens without a reply |
+| Photo preparation | [documents/validation.py](../src/agriflow/documents/validation.py) (`prepare_image`) | Shrinks large photos before sending |
 | Project rules | [CLAUDE.md](../CLAUDE.md), [.claude/skills/claude-feature/SKILL.md](../.claude/skills/claude-feature/SKILL.md) | Rules for Claude Code, and the skill for adding Claude features |
 
 ### 13.2 RAG (knowledge base)
@@ -580,6 +588,46 @@ flowchart TB
 | Tests | [tests/test_evals.py](../tests/test_evals.py), [tests/test_gate.py](../tests/test_gate.py), [tests/test_caching.py](../tests/test_caching.py) | Check the cases, scoring, gate and cost rules, without calling Claude |
 
 The results files stay on your computer, and only the baseline is committed. A run's score is the reference for the next change, so record it in the phase notes when a baseline changes.
+
+---
+
+### 14.3 Nightly field recommendations as a batch
+
+A batch sends many requests at once, at half the normal price, and returns the results later, in any order. So the job has two steps: submit once a night, and collect the results after the batch has ended. Every result is checked against the same recommendation format the live call uses.
+
+```mermaid
+flowchart TB
+    trigger([Nightly run: python -m agriflow.batch submit]) --> fields[(Every field in the database)]
+    fields --> build[One request per field<br/>custom_id is the field id<br/>output format: the recommendation schema]
+    build --> submit{{Claude Message Batches API<br/>half the normal price}}
+    submit --> remember[Remember the batch id<br/>batch_runs/last_batch.json]
+
+    later([Later: python -m agriflow.batch collect]) --> status{Ended?}
+    remember --> later
+    status -->|no| wait[Report progress, try again later]
+    status -->|yes| results[Read the results<br/>matched by field id]
+    results --> check{Matches the recommendation format?}
+    check -->|yes| save[Save the recommendation<br/>batch_runs/batch id/field id.json]
+    check -->|no| record[Record the error, do not save]
+    results --> cost[Log the cost with the batch discount]
+
+    classDef claude fill:#ede7f6,stroke:#5e35b1,color:#000
+    classDef ok fill:#c8e6c9,stroke:#2e7d32,color:#000
+    classDef bad fill:#ffcdd2,stroke:#c62828,color:#000
+    class submit claude
+    class save ok
+    class record bad
+```
+
+| Step | Who does it |
+|---|---|
+| Choose the fields and write each request | Our code, through the recommendation service |
+| Process the requests at the batch price | Claude Message Batches API |
+| Match each result to its field | Our code, by `custom_id` |
+| Check each result against the schema | Our code |
+| Log the cost at half price | Our code, in `log_usage` with the batch discount |
+
+**Verified live:** a one-field batch was submitted, ended, and saved a valid recommendation. Confirm the batch charge on the Console Usage page.
 
 ---
 

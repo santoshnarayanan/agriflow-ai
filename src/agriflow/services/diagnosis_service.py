@@ -9,7 +9,7 @@ from uuid import UUID
 
 from agriflow.claude.client import parse_structured
 from agriflow.documents.schemas import DiagnosisAssessment
-from agriflow.documents.validation import CheckedImage
+from agriflow.documents.validation import CheckedImage, prepare_image
 from agriflow.services.chat_service import AGRONOMIST_RULES
 from agriflow.services.crop_service import CropService
 from agriflow.services.field_service import FieldService
@@ -28,6 +28,7 @@ class DiagnosisService:
         self._crops = crops
 
     def diagnose(self, image: CheckedImage, field_id: UUID | None = None) -> DiagnosisAssessment:
+        image = prepare_image(image)
         context = ""
         if field_id is not None:
             field = self._fields.get(field_id)
