@@ -7,6 +7,7 @@ same model must be used for both, or the similarity scores mean nothing.
 import hashlib
 import math
 import random
+import time
 from functools import lru_cache
 
 import voyageai
@@ -14,6 +15,18 @@ import voyageai
 from agriflow.config import settings
 
 BATCH_SIZE = 32
+
+_last_request_at: float | None = None
+
+
+def _respect_rate_limit() -> None:
+    """Wait so that Voyage requests are at least the configured interval apart."""
+    global _last_request_at
+    if _last_request_at is not None:
+        wait = settings.voyage_min_interval_seconds - (time.monotonic() - _last_request_at)
+        if wait > 0:
+            time.sleep(wait)
+    _last_request_at = time.monotonic()
 
 
 @lru_cache
@@ -38,6 +51,7 @@ def embed_documents(texts: list[str]) -> list[list[float]]:
     vectors: list[list[float]] = []
     for start in range(0, len(texts), BATCH_SIZE):
         batch = texts[start : start + BATCH_SIZE]
+        _respect_rate_limit()
         result = _client().embed(batch, model=settings.embedding_model, input_type="document")
         vectors.extend(result.embeddings)
     return vectors
@@ -47,5 +61,6 @@ def embed_query(text: str) -> list[float]:
     """Embed a question. Queries use a different input type from documents."""
     if settings.mock_claude:
         return _mock_vector(text)
+    _respect_rate_limit()
     result = _client().embed([text], model=settings.embedding_model, input_type="query")
     return result.embeddings[0]

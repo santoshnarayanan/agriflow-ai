@@ -124,6 +124,16 @@ class ToolExecutor:
             "search_knowledge": (_Question, self._search_knowledge),
         }
 
+    def definitions(self) -> list[dict[str, Any]]:
+        """The tools to offer Claude for this question.
+
+        When the knowledge base is empty, search_knowledge is left out, so a question
+        takes one round instead of two. The search would only return nothing.
+        """
+        if self._knowledge is None or not self._knowledge.has_documents():
+            return [d for d in TOOL_DEFINITIONS if d["name"] != "search_knowledge"]
+        return list(TOOL_DEFINITIONS)
+
     def run(self, name: str, raw_input: dict[str, Any]) -> tuple[str, bool]:
         """Return (JSON text for Claude, is_error)."""
         if name not in self._handlers:

@@ -20,6 +20,9 @@ Full vision: `project-knowledge/Project Envison.txt`. Background documents are i
 - First Claude call: `python scripts/hello_claude.py`
 - API (phase 2+): `uvicorn agriflow.api.main:app --reload`
 - Frontend (phase 5+): `cd frontend` then `npm install` then `npm run dev`
+- Nightly batch (phase 9+): `python -m agriflow.batch submit`, then later `python -m agriflow.batch collect`. Results are saved in `batch_runs/` (git-ignored).
+- Evaluation gate (phase 9+): `python -m evals --live --gate` before merging a change. It fails if any case in `evals/baseline.json` no longer passes. Update the baseline only with `--update-baseline`, and commit that file.
+- Evaluation set (phase 9+): `python -m evals --live` (calls Claude, spends credits); one case: `python -m evals --live --case ID`. Without `--live` it does nothing.
 - Knowledge base (phase 8+): upload a PDF at `/knowledge/documents`, then ask at `/knowledge/ask`, both in the `/docs` page
 
 ## Claude usage rules (cost and exam discipline)
@@ -31,6 +34,7 @@ Full vision: `project-knowledge/Project Envison.txt`. Background documents are i
 5. Set `max_tokens` explicitly on every request. Cap output with `AGRIFLOW_MAX_OUTPUT_TOKENS`.
 6. Do not send `temperature`, `top_p`, `top_k`, `budget_tokens`, or assistant prefill. They are removed or rejected on current models.
 7. Never print, log, or paste the API key. Load it only from the environment.
+8. Cache what repeats: instructions, tool lists and documents sent with many questions use `cache_control`. Measure any cost change with the evaluation set (`python -m evals --live`) and keep all cases passing.
 
 ## Architecture layers
 - `domain/`: pure models (Farm, Field, Crop). No I/O.
@@ -56,8 +60,8 @@ Use `127.0.0.1`, not `localhost`. On Windows, `localhost` adds about ten seconds
 5. Chat with streaming and minimal React UI (done)
 6. Structured output and tools (done)
 7. Vision and PDFs (done)
-8. RAG with citations (current, branch feature/phase-8-rag)
-9. Cost, caching, Batches and evals
+8. RAG with citations (done)
+9. Cost, caching, Batches and evals (current, branch feature/phase-9-cost-evals)
 10. Time-series data (TimescaleDB) and forecasting
 11. MCP server
 12. Multi-agent orchestrator

@@ -1,4 +1,8 @@
-"""Field recommendations: structured output built from the field's own data."""
+"""Field recommendations: structured output built from the field's own data.
+
+The live call and the nightly batch both use field_context and system_prompt, so they
+ask Claude the same question and get the same format back.
+"""
 
 from uuid import UUID
 
@@ -19,7 +23,11 @@ class RecommendationService:
         self._fields = fields
         self._crops = crops
 
-    def for_field(self, field_id: UUID) -> FieldRecommendation:
+    def system_prompt(self) -> str:
+        return AGRONOMIST_RULES + "\n\n" + RECOMMENDATION_TASK
+
+    def field_context(self, field_id: UUID) -> str:
+        """The text describing one field and its crops."""
         field = self._fields.get(field_id)
         lines = [
             f"Field {field.name}: {field.area_ha} ha"
@@ -34,7 +42,8 @@ class RecommendationService:
             lines.append(f"- Crop {crop.name}{dates}")
         if len(lines) == 1:
             lines.append("No crops recorded for this field.")
+        return "\n".join(lines)
 
-        system = AGRONOMIST_RULES + "\n\n" + RECOMMENDATION_TASK
-        messages = [{"role": "user", "content": "\n".join(lines)}]
-        return parse_structured(system, messages, FieldRecommendation)
+    def for_field(self, field_id: UUID) -> FieldRecommendation:
+        messages = [{"role": "user", "content": self.field_context(field_id)}]
+        return parse_structured(self.system_prompt(), messages, FieldRecommendation)

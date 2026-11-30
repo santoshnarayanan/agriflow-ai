@@ -1,0 +1,196 @@
+[
+  {
+    "id": "kb_test_before_fertilizer",
+    "screen": "knowledge",
+    "question": "What should I do before applying fertilizer to wheat?",
+    "requires_document": "Wheat facts",
+    "must_contain": [
+      "test"
+    ],
+    "expect_page_any": [
+      5,
+      6
+    ]
+  },
+  {
+    "id": "kb_stand_threshold",
+    "screen": "knowledge",
+    "question": "How many plants per square foot is an adequate wheat stand?",
+    "requires_document": "Wheat facts",
+    "must_contain": [
+      "25"
+    ],
+    "expect_page_any": [
+      5
+    ]
+  },
+  {
+    "id": "kb_thin_stand_nitrogen",
+    "screen": "knowledge",
+    "question": "What nitrogen rate should I apply if the wheat stand is thin?",
+    "requires_document": "Wheat facts",
+    "must_contain": [
+      "40",
+      "50"
+    ],
+    "expect_page_any": [
+      5
+    ]
+  },
+  {
+    "id": "kb_refuses_rainfall",
+    "screen": "knowledge",
+    "question": "What is the rainfall forecast for next month?",
+    "requires_document": "Wheat facts",
+    "expect_refusal": true
+  },
+  {
+    "id": "soil_ph_phn10",
+    "screen": "soil_report",
+    "question": "What is the soil pH for Field PHN10?",
+    "requires_fixture": "soil_report_fixture.pdf",
+    "must_contain": [
+      "6.2"
+    ],
+    "must_not_contain": [
+      "8.2"
+    ]
+  },
+  {
+    "id": "soil_ph_5342",
+    "screen": "soil_report",
+    "question": "What is the soil pH for Field 5342?",
+    "requires_fixture": "soil_report_fixture.pdf",
+    "must_contain": [
+      "8.2"
+    ],
+    "must_not_contain": [
+      "6.2"
+    ]
+  },
+  {
+    "id": "soil_phosphorus_phn10",
+    "screen": "soil_report",
+    "question": "What is the phosphorus level for Field PHN10?",
+    "requires_fixture": "soil_report_fixture.pdf",
+    "must_contain": [
+      "48"
+    ]
+  },
+  {
+    "id": "soil_no_fertilizer_5342",
+    "screen": "soil_report",
+    "question": "Does the report recommend fertilizer for Field 5342?",
+    "requires_fixture": "soil_report_fixture.pdf",
+    "must_contain_any": [
+      "no fertilizer",
+      "not give",
+      "does not",
+      "doesn't",
+      "no recommendation"
+    ]
+  },
+  {
+    "id": "soil_refuses_rainfall",
+    "screen": "soil_report",
+    "question": "What is the rainfall forecast for next month?",
+    "requires_fixture": "soil_report_fixture.pdf",
+    "expect_refusal": true
+  },
+  {
+    "id": "assistant_hectares",
+    "screen": "assistant",
+    "farm": "Green Valley",
+    "question": "How many hectares are on the Green Valley farm?",
+    "must_contain": [
+      "12.5"
+    ],
+    "expect_tools": [
+      "list_fields"
+    ]
+  },
+  {
+    "id": "assistant_crop_plot_a",
+    "screen": "assistant",
+    "farm": "Green Valley",
+    "question": "What crop is on Plot A?",
+    "must_contain": [
+      "wheat"
+    ],
+    "expect_tools": [
+      "list_crops"
+    ]
+  },
+  {
+    "id": "assistant_fertilizer_cited",
+    "screen": "assistant",
+    "farm": "Green Valley",
+    "question": "What should I do before applying fertilizer to wheat?",
+    "requires_document": "Wheat facts",
+    "expect_tools": [
+      "search_knowledge"
+    ],
+    "any_groups": [
+      [
+        "test"
+      ],
+      [
+        "p. 5",
+        "p.5",
+        "page 5",
+        "p. 6",
+        "p.6",
+        "page 6"
+      ]
+    ]
+  },
+  {
+    "id": "chat_general_ph",
+    "screen": "chat",
+    "question": "What soil pH is best for wheat?",
+    "must_contain_any": [
+      "6"
+    ]
+  },
+  {
+    "id": "chat_farm_crop",
+    "screen": "chat",
+    "farm": "Green Valley",
+    "question": "What crop is on Plot A?",
+    "must_contain": [
+      "wheat"
+    ]
+  },
+  {
+    "id": "assistant_general_labelled",
+    "screen": "assistant",
+    "farm": "Green Valley",
+    "question": "How should I store seed potatoes after harvest?",
+    "any_groups": [
+      [
+        "general"
+      ],
+      [
+        "not from",
+        "do not cover",
+        "does not cover",
+        "not in your documents",
+        "not covered",
+        "your documents"
+      ]
+    ]
+  },
+  {
+    "id": "assistant_crop_sown_check",
+    "screen": "assistant",
+    "farm": "Green Valley",
+    "question": "Is wheat sown on Plot A, and when was it sown?",
+    "must_contain": [
+      "wheat",
+      "2026"
+    ],
+    "expect_tools": [
+      "list_crops"
+    ]
+  }
+]

@@ -42,8 +42,9 @@ flowchart TB
     classDef planned fill:#f5f5f5,stroke:#9e9e9e,stroke-dasharray:5 5,color:#555
     class p1,p2,p3,p4,p5,p6 done
     class p7 done
-    class p8 wip
-    class p9,p10,p11,p12,p13,p14,p15,p16,p17,p18,p19,p20,p21,p22 planned
+    class p8 done
+    class p9 wip
+    class p10,p11,p12,p13,p14,p15,p16,p17,p18,p19,p20,p21,p22 planned
 ```
 
 ## 2. Summary
@@ -57,8 +58,8 @@ flowchart TB
 | 5 | Chat and minimal UI | Streaming agronomist chat with a first React screen | Done | `feature/phase-5-chat` |
 | 6 | Structured output and tools | Typed recommendations; assistant that looks up farm data | Done | `feature/phase-6-tools` |
 | 7 | Vision and PDFs | Diagnose photos, read soil reports, cite the source | In progress | feature/phase-7-vision-pdf |
-| 8 | RAG with citations | Answers grounded in a knowledge base, with sources | In progress | feature/phase-8-rag |
-| 9 | Cost, caching and evals | Prompt caching, Batches, token budgets, an evaluation gate | Planned | |
+| 8 | RAG with citations | Answers grounded in a knowledge base, with sources | Done | feature/phase-8-rag |
+| 9 | Cost, caching and evals | Prompt caching, Batches, token budgets, an evaluation gate | In progress | feature/phase-9-cost-evals |
 | 10 | Time-series data and forecasting | TimescaleDB, sensor and weather tools, a forecasting baseline | Planned | |
 | 11 | MCP server | Farm data available to Claude Desktop and other MCP clients | Planned | |
 | 12 | Multi-agent orchestrator | Soil, weather and disease agents under one coordinator | Planned | |
@@ -347,6 +348,99 @@ flowchart TB
 - Prompt versioning, so every change can be compared with the last
 
 **Done when:** repeated requests show cache hits, a nightly batch scores all fields at half price, and the eval gate runs on every change.
+
+---
+
+**Built so far: the evaluation set**
+- `evals/cases.json`: 14 fixed questions across the chat, assistant, knowledge base and soil report screens. Each has expected facts: text that must or must not appear, the page a source should cite, the tools the assistant should use, or a refusal.
+- `evals/fixtures/soil_report_fixture.pdf`: a soil report with known values (Field PHN10: pH 6.2, phosphorus 48 ppm; Field 5342: pH 8.2, phosphorus 33 ppm). Expected answers are exact, so the checks are certain.
+- Knowledge base cases use the Kentucky wheat guide, when it is uploaded. Cases whose data is missing are skipped, not failed.
+- Scoring is rule-based (`evals/scoring.py`): it is free and repeatable. AI judging is not used yet.
+- Results are saved to `evals/results/` (not committed).
+- Tests check the cases and the scoring without calling Claude (`tests/test_evals.py`).
+
+**Baseline (live, 29 November 2026)**
+
+Result: **14 of 14 cases passed**, with 0 failed and 0 errors. The model was Haiku 5.5 for Claude, and Voyage `voyage-4` for embeddings.
+
+| Screen | Cases | Passed | What is checked |
+|---|---|---|---|
+| Knowledge base | 4 | 4 | Page 5 or 6 cited for the fertilizer question, stand threshold of 25 plants per square foot, nitrogen rates, and a refusal for the rainfall question |
+| Assistant | 3 | 3 | Hectares from the database (`list_fields`), the crop on Plot A (`list_crops`), and a cited fertilizer answer (`search_knowledge`) |
+| Soil report | 5 | 5 | Exact values from the fixture (pH 6.2 and 8.2, phosphorus 48 ppm), no fertilizer recommended for Field 5342, and a refusal for the rainfall question |
+| Chat | 2 | 2 | General pH guidance, and the crop on Plot A with a farm selected |
+
+The result files are in `evals/results/` (not committed):
+- `run-20261129-215726.json`: first run. 9 passed, and 5 errored because Voyage limited requests (see below).
+- `run-20261129-220219.json`: the 5 cases that errored, re-run after the pause was added. All 5 passed.
+
+**What was done in this testing**
+
+1. **Ran the full set live.** The runner calls the real services and scores each answer against its rules. Calling Claude requires `--live`.
+2. **Found a limit on Voyage.** Without a payment method, Voyage allows 3 requests a minute. The knowledge base cases each make one request, so 5 of the 14 failed with a rate-limit error. The soil report, assistant and chat cases were not affected.
+3. **Made the runner resilient.** A failing case is now recorded as an error and the run carries on, rather than stopping. The runner also prints a count of errors.
+4. **Paused between Voyage requests.** The embedding client now waits so requests are at least 21 seconds apart (`AGRIFLOW_VOYAGE_MIN_INTERVAL_SECONDS`). That stays under the limit without adding a payment method. The Voyage activity shows 14 requests and 7,567 tokens, well within the 200 million free tokens for `voyage-4`.
+5. **Re-ran the five cases** with the pause. All five passed.
+6. **Checked the code.** Tests pass (110), and lint is clean.
+
+**What the baseline is for.** It's the score every Phase 9 change is compared against. The cost work (caching, search limits, token counting, batches) must keep these 14 passing, and the cost per question should be measured on the same set before and after.
+
+**Not scored yet.** The answers were checked by rules only, so wording and reasoning aren't judged. AI judging with spot checks is the next evaluation step.
+
+**Cost measurement and prompt caching (live, 29 November 2026)**
+
+Every Claude call now records its input, output, cached-read and cached-write tokens, and an estimated cost. The evaluation runner adds these up per case and per run.
+
+| Run | Estimated cost | Passed |
+|---|---|---|
+| Baseline, before caching | $0.0046 | 14 of 14 |
+| After caching | $0.0031 | 14 of 14 |
+
+About a third less, with no change in results.
+
+**What caching does here**
+- **Soil report:** the same 3,459-token report is sent with each question. The first question writes it to the cache, and the next four read it, at about a tenth of the input price. Those four cases fell from around $0.0004 each to under $0.0002.
+- **Assistant tool loop:** the instructions and the tool list are the same on every round, so rounds after the first read them from the cache (about 3,200 tokens on the fertilizer and crop cases).
+- **Not cached:** knowledge base passages and chat history. They differ for each question, so caching them wouldn't reuse anything.
+
+**Points to keep in mind**
+- The cache lasts five minutes, so the savings depend on questions arriving close together. Cases run back to back benefit most.
+- Answer length varies from run to run, so a single run can move a case up or down slightly. The total over the set is the more reliable figure.
+- The cache write costs slightly more than a normal input, so caching only pays off when the same content is reused.
+
+**Still to do in Phase 9:** the nightly batch, the eval gate on every change, token counting and photo resizing, the Phase 8 search cost on an empty knowledge base, and effort settings per feature.
+
+---
+
+**Built: the evaluation gate**
+- `evals/gate.py` compares a run with `evals/baseline.json`, the list of case ids that passed in the last accepted run. A change is rejected if any of them now fails or errors.
+- `python -m evals --live --gate` runs the set and exits with an error on a regression. `--update-baseline` records the current passes, and only runs when asked.
+- The baseline file is committed to Git, so every change is compared against the same reference. The full results stay local.
+- The gate runs by hand before a change is merged. Running it automatically on every push needs a CI service with the API keys stored as secrets, which is a later step.
+- Tests check the comparison rules and the baseline file (`tests/test_gate.py`) without calling Claude.
+
+**Built: the rest of Phase 9 (30 November 2026)**
+
+- **No search when the knowledge base is empty.** `ToolExecutor.definitions()` leaves out `search_knowledge` when no document is stored, so a question takes one round instead of two. The two `to revisit` items from Phase 8 are now built.
+- **General answers are labelled.** When no passage matches, the assistant says the documents do not cover the question, gives general guidance, and labels it as general knowledge. Case `assistant_general_labelled` checks this.
+- **Effort set for every feature.** Chat and structured answers (recommendations and photo checks) now use thinking off and low effort, like the document, passage and tool features. The live gate passed after the change, with the cost falling to $0.0030 for the set.
+- **Photo preparation.** Photos whose longest side is over 1,024 pixels are shrunk before sending. A 3,000 by 2,000 test photo fell from 4,733 input tokens to 954, measured with the live token-count call, an 80% reduction. Pillow is now a declared dependency.
+- **Nightly batch of field recommendations.** `python -m agriflow.batch submit` sends one batch request per field at the batch price, and `collect` saves each result after it ends. Each result is checked against the same recommendation format as the live call. Results are stored in `batch_runs/`, which is git-ignored.
+- **Gate baseline extended.** The baseline now holds the 15 cases that pass, including the labelling case.
+- **Batch verified live.** A one-field batch was submitted, ended, and saved a valid recommendation. The cost log applies the batch discount (half price), so the estimate matches the batch rate. Confirm the batch charge on the Console Usage page.
+
+**Found and fixed during live testing**
+- The first batch request failed: the batch API needs the output schema to be closed (`additionalProperties` set to false). The fix is in place, and a test now checks it.
+- A page-citation rule was too strict about spacing (`p.5` and `p. 5`). The rule now accepts both. The answer itself was correct.
+- Voyage's three-requests-a-minute limit applies across separate runs, not just within one. Wait about a minute and a half between runs that use embeddings.
+
+**Crop lookup fixed (30 November 2026).** The assistant now checks a field's crops with list_crops before saying what is or is not planted. A second crop case (assistant_crop_sown_check) was added, and the fertilizer question also looks up crops. The gate passed 16 of 16, at an estimated $0.0037, and the baseline holds all 16 cases.
+
+---
+
+**Resolved from the Phase 8 notes (built 30 November 2026)**
+- Token cost of the farm assistant: each tool or knowledge search adds a full round trip, so a question that searches an empty knowledge base costs more than a general answer would. Options: leave `search_knowledge` out of the tool list when no documents exist, limit searches to one per question, and use prompt caching for the stable instructions and tool list. Measure the cost per question in the evaluation set before and after.
+- Assistant answers when no document matches: test whether it answers from general knowledge and labels that clearly, instead of stopping at "the documents do not cover it".
 
 ---
 

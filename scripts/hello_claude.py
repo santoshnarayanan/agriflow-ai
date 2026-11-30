@@ -37,7 +37,7 @@ def main() -> None:
     print(text)
     print("---")
     print(f"stop_reason: {response.stop_reason}")
-    log_usage(settings.model, response.usage.input_tokens, response.usage.output_tokens)
+    log_usage(settings.model, response.usage)
     cost = estimate_cost_usd(settings.model, response.usage.input_tokens, response.usage.output_tokens)
     print(f"estimated cost: ${cost:.6f}")
 
