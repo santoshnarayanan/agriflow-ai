@@ -14,7 +14,7 @@ An AI-powered agricultural intelligence platform, built as a hands-on project fo
 | 6 | Structured output and tools | Done |
 | 7 | Vision and PDFs | Done |
 | 8 | RAG with citations | Done |
-| 9 | Cost, caching and evals | In progress |
+| 9 | Cost, caching and evals | Done |
 | 10–22 | Vision, RAG, cost and evals, time-series, MCP, agents, feedback, guardrails, UI, deployment, events | Planned, see [docs/phases.md](docs/phases.md) |
 
 ## Documentation
