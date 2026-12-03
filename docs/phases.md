@@ -43,7 +43,7 @@ flowchart TB
     class p1,p2,p3,p4,p5,p6 done
     class p7 done
     class p8 done
-    class p9 wip
+    class p9 done
     class p10,p11,p12,p13,p14,p15,p16,p17,p18,p19,p20,p21,p22 planned
 ```
 
@@ -59,7 +59,7 @@ flowchart TB
 | 6 | Structured output and tools | Typed recommendations; assistant that looks up farm data | Done | `feature/phase-6-tools` |
 | 7 | Vision and PDFs | Diagnose photos, read soil reports, cite the source | In progress | feature/phase-7-vision-pdf |
 | 8 | RAG with citations | Answers grounded in a knowledge base, with sources | Done | feature/phase-8-rag |
-| 9 | Cost, caching and evals | Prompt caching, Batches, token budgets, an evaluation gate | In progress | feature/phase-9-cost-evals |
+| 9 | Cost, caching and evals | Prompt caching, Batches, token budgets, an evaluation gate | Done (batch charge on the Console to confirm) | feature/phase-9-cost-evals |
 | 10 | Time-series data and forecasting | TimescaleDB, sensor and weather tools, a forecasting baseline | Planned | |
 | 11 | MCP server | Farm data available to Claude Desktop and other MCP clients | Planned | |
 | 12 | Multi-agent orchestrator | Soil, weather and disease agents under one coordinator | Planned | |

@@ -81,6 +81,39 @@ def test_collect_saves_valid_results_and_records_bad_ones(isolated_runs, monkeyp
     assert not (batch.RUNS_DIR / "b1" / f"{bad_id}.json").exists()
 
 
+def test_collect_saves_usage_and_batch_price_cost(isolated_runs, monkeypatch):
+    field_id = uuid4()
+    batch.LAST_BATCH_FILE.parent.mkdir(parents=True)
+    batch.LAST_BATCH_FILE.write_text(json.dumps({"batch_id": "b2", "field_ids": []}), encoding="utf-8")
+
+    text = FieldRecommendation(
+        summary="s", urgency="low", actions=[], confidence="low", data_gaps=[]
+    ).model_dump_json()
+    usage = SimpleNamespace(input_tokens=1000, output_tokens=100)
+    results = [
+        SimpleNamespace(
+            custom_id=str(field_id),
+            result=SimpleNamespace(
+                type="succeeded",
+                message=SimpleNamespace(content=[SimpleNamespace(type="text", text=text)], usage=usage),
+            ),
+        )
+    ]
+    monkeypatch.setattr(batch, "batch_status", lambda _id: "ended")
+    monkeypatch.setattr(batch, "batch_results", lambda _id: results)
+    monkeypatch.setattr(batch.settings, "model", "claude-haiku-5-5")
+
+    summary = batch.collect()
+
+    # Haiku 5.5: $0.10 in and $0.50 out per 1M tokens, at half price for batches.
+    expected = 0.5 * (1000 * 0.10 + 100 * 0.50) / 1_000_000
+    assert summary["total_cost_usd"] == round(expected, 6)
+    saved = json.loads((batch.RUNS_DIR / "b2" / "usage.json").read_text(encoding="utf-8"))
+    assert saved["requests"][0]["field_id"] == str(field_id)
+    assert saved["requests"][0]["input_tokens"] == 1000
+    assert saved["total_cost_usd"] == round(expected, 6)
+
+
 def test_collect_reports_progress_while_the_batch_is_running(isolated_runs, monkeypatch):
     batch.LAST_BATCH_FILE.parent.mkdir(parents=True)
     batch.LAST_BATCH_FILE.write_text(json.dumps({"batch_id": "b2", "field_ids": []}), encoding="utf-8")

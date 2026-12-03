@@ -61,8 +61,8 @@ Use `127.0.0.1`, not `localhost`. On Windows, `localhost` adds about ten seconds
 6. Structured output and tools (done)
 7. Vision and PDFs (done)
 8. RAG with citations (done)
-9. Cost, caching, Batches and evals (current, branch feature/phase-9-cost-evals)
-10. Time-series data (TimescaleDB) and forecasting
+9. Cost, caching, Batches and evals (done; batch charge on the Console still to confirm)
+10. Time-series data (TimescaleDB) and forecasting (current, next to start)
 11. MCP server
 12. Multi-agent orchestrator
 13. Feedback and adaptive ranking
