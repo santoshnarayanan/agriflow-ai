@@ -16,6 +16,7 @@ from agriflow.claude.client import (
     BATCH_DISCOUNT,
     batch_results,
     batch_status,
+    estimate_cost_usd,
     log_usage,
     submit_batch,
 )
@@ -80,7 +81,7 @@ def collect() -> dict[str, Any]:
 
     out_dir = RUNS_DIR / info["batch_id"]
     out_dir.mkdir(parents=True, exist_ok=True)
-    saved, errors = 0, []
+    saved, errors, usage_rows = 0, [], []
     for item in batch_results(info["batch_id"]):
         field_id = item.custom_id
         result = item.result
@@ -91,6 +92,7 @@ def collect() -> dict[str, Any]:
         message = result.message
         text = "".join(b.text for b in message.content if getattr(b, "type", None) == "text")
         log_usage(settings.model, message.usage, discount=BATCH_DISCOUNT)
+        usage_rows.append(_usage_row(field_id, message.usage))
         try:
             recommendation = FieldRecommendation.model_validate_json(text)
         except ValueError as exc:  # a reply that does not fit the format is recorded, not saved
@@ -98,4 +100,37 @@ def collect() -> dict[str, Any]:
             continue
         (out_dir / f"{field_id}.json").write_text(recommendation.model_dump_json(indent=2), encoding="utf-8")
         saved += 1
-    return {"batch_id": info["batch_id"], "status": status, "saved": saved, "errors": errors}
+
+    # Keep the token counts and estimated cost beside the results, so the bill can be
+    # compared with the app's own figure. Every succeeded request is billed, valid or not.
+    total_cost = round(sum(row["cost_usd"] for row in usage_rows), 6)
+    (out_dir / "usage.json").write_text(
+        json.dumps({"requests": usage_rows, "total_cost_usd": total_cost}, indent=2),
+        encoding="utf-8",
+    )
+    return {
+        "batch_id": info["batch_id"],
+        "status": status,
+        "saved": saved,
+        "errors": errors,
+        "total_cost_usd": total_cost,
+    }
+
+
+def _usage_row(field_id: str, usage: Any) -> dict[str, Any]:
+    """One request's tokens and batch-price cost. Missing counts count as zero."""
+    input_tokens = getattr(usage, "input_tokens", 0) or 0
+    output_tokens = getattr(usage, "output_tokens", 0) or 0
+    cache_read = getattr(usage, "cache_read_input_tokens", 0) or 0
+    cache_write = getattr(usage, "cache_creation_input_tokens", 0) or 0
+    cost = BATCH_DISCOUNT * estimate_cost_usd(
+        settings.model, input_tokens, output_tokens, cache_read, cache_write
+    )
+    return {
+        "field_id": field_id,
+        "input_tokens": input_tokens,
+        "output_tokens": output_tokens,
+        "cache_read_tokens": cache_read,
+        "cache_write_tokens": cache_write,
+        "cost_usd": round(cost, 6),
+    }
