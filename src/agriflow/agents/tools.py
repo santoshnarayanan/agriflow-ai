@@ -104,6 +104,24 @@ TOOL_DEFINITIONS: list[dict[str, Any]] = [
         ),
     },
     {
+        "name": "get_irrigation",
+        "description": (
+            "Get irrigation for a field over the last few days: how many times it was watered, the total "
+            "water applied in mm, and the latest events. Each result says its source; 'simulated' means "
+            "generated test data, and the answer must say so. Returns no events when none are stored."
+        ),
+        "strict": True,
+        "input_schema": _strict_object(
+            {
+                "field_id": {"type": "string", "description": "The field's UUID."},
+                "days": {
+                    "type": "integer",
+                    "description": f"How many days back to look, from 1 to {MAX_DAYS}.",
+                },
+            }
+        ),
+    },
+    {
         "name": "get_weather",
         "description": (
             "Get weather for a farm over the last few days: total rain, the temperature range, the mean "
@@ -160,6 +178,13 @@ TOOL_DEFINITIONS: list[dict[str, Any]] = [
         ),
     },
 ]
+
+
+# Anthropic's code execution server tool. Claude runs short Python in Anthropic's sandbox, so it
+# can compute statistics on readings (means, trends, correlations) instead of estimating them.
+# It is not a client tool: no handler here. The result arrives as server_tool_use and
+# bash_code_execution_tool_result blocks in the same response. No beta header is needed.
+CODE_EXECUTION_TOOL: dict[str, Any] = {"type": "code_execution_20260521", "name": "code_execution"}
 
 
 class _FarmId(BaseModel):
@@ -223,6 +248,7 @@ class ToolExecutor:
             "get_weather": (_FarmDays, self._get_weather),
             "get_soil_moisture_forecast": (_FieldHours, self._get_soil_moisture_forecast),
             "get_soil_temperature": (_FieldDays, self._get_soil_temperature),
+            "get_irrigation": (_FieldDays, self._get_irrigation),
         }
 
     def definitions(self) -> list[dict[str, Any]]:
@@ -240,6 +266,7 @@ class ToolExecutor:
                 "get_soil_temperature",
                 "get_weather",
                 "get_soil_moisture_forecast",
+                "get_irrigation",
             }
         return [d for d in TOOL_DEFINITIONS if d["name"] not in unavailable]
 
@@ -287,6 +314,11 @@ class ToolExecutor:
         if self._readings is None:
             raise BusinessRuleError("Soil temperature readings are not available right now.")
         return self._readings.soil_temperature_summary(args.field_id, args.days)
+
+    def _get_irrigation(self, args: _FieldDays) -> dict:
+        if self._readings is None:
+            raise BusinessRuleError("Irrigation records are not available right now.")
+        return self._readings.irrigation_summary(args.field_id, args.days)
 
     def _get_weather(self, args: _FarmDays) -> dict:
         if self._readings is None:

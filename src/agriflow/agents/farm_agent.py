@@ -11,7 +11,7 @@ bounded iterations, and cost control.
 from uuid import UUID
 
 from agriflow.agents.schemas import AgentAnswer
-from agriflow.agents.tools import ToolExecutor
+from agriflow.agents.tools import CODE_EXECUTION_TOOL, ToolExecutor
 from agriflow.claude.client import create_message, text_of
 from agriflow.config import settings
 from agriflow.services.chat_service import AGRONOMIST_RULES
@@ -28,13 +28,20 @@ class FarmAgent:
             "Before saying what is or is not planted on a field, call list_crops for that field. "
             "Never say you did not check when a tool could have answered. "
             "For soil moisture, call get_soil_moisture; for soil temperature, call get_soil_temperature; for a forecast, call get_soil_moisture_forecast and "
-            "explain it as an estimate with its reliability check; for rain and temperature, call get_weather. "
+            "explain it as an estimate with its reliability check; for rain and temperature, call get_weather; for watering, call get_irrigation. "
             "If a result's source is 'simulated', say the figures are simulated test data, not field measurements. "
             "For general farming guidance, use search_knowledge, and cite the document and page "
             "of any passage you rely on. If it finds nothing, say that your documents do not cover "
             "the question, then give general guidance and label it clearly as general knowledge, "
             "not from a document the user uploaded."
         )
+        if settings.code_execution_enabled:
+            system += (
+                "\nYou can run Python with the code_execution tool. For any calculation over the "
+                "readings (averages, totals, counts, comparisons between days or groups), run the "
+                "code instead of working the numbers out in your head, and give the computed figure. "
+                "Use the daily figures from the tools as the input."
+            )
         if farm_id is not None:
             system += f"\nThe user is asking about the farm with id {farm_id}."
 
@@ -42,7 +49,12 @@ class FarmAgent:
         tools_used: list[str] = []
 
         for _ in range(settings.max_tool_rounds + 1):
-            response = create_message(system, messages, tools=self._executor.definitions())
+            tools = self._executor.definitions()
+            if settings.code_execution_enabled:
+                tools = [*tools, CODE_EXECUTION_TOOL]
+            response = create_message(system, messages, tools=tools)
+            # Server tools (code execution) run inside the response, so record them here, whatever the stop reason.
+            tools_used.extend(b.name for b in response.content if b.type == "server_tool_use")
 
             if response.stop_reason == "refusal":
                 return AgentAnswer(
@@ -57,6 +69,11 @@ class FarmAgent:
                     tools_used=tools_used,
                     stop_reason="max_tokens",
                 )
+            if response.stop_reason == "pause_turn":
+                # A server-side tool (code execution) is still running. Send the turn back
+                # unchanged so Claude can continue. The round limit still applies.
+                messages.append({"role": "assistant", "content": response.content})
+                continue
             if response.stop_reason != "tool_use":
                 return AgentAnswer(
                     text=text_of(response.content),
