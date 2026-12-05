@@ -20,11 +20,13 @@ from agriflow.repositories.crop_repository import CropRepository
 from agriflow.repositories.farm_repository import FarmRepository
 from agriflow.repositories.field_repository import FieldRepository
 from agriflow.repositories.knowledge_repository import KnowledgeRepository
+from agriflow.repositories.reading_repository import ReadingRepository
 from agriflow.services.chat_service import ChatService
 from agriflow.services.crop_service import CropService
 from agriflow.services.farm_service import FarmService
 from agriflow.services.field_service import FieldService
 from agriflow.services.knowledge_service import KnowledgeService
+from agriflow.services.reading_service import ReadingService
 from agriflow.services.soil_report_service import SoilReportService
 from evals.scoring import score
 
@@ -55,6 +57,7 @@ def build_context(session) -> Context:
     fields = FieldService(farm_repo, field_repo)
     crops = CropService(field_repo, crop_repo)
     knowledge = KnowledgeService(knowledge_repo)
+    readings = ReadingService(fields, farms, ReadingRepository(session))
 
     ctx = Context()
     ctx.farms = {f.name: f for f in farms.list()}
@@ -65,7 +68,7 @@ def build_context(session) -> Context:
         "crops": crops,
         "knowledge": knowledge,
         "chat": ChatService(farms, fields, crops),
-        "executor": ToolExecutor(farms, fields, crops, knowledge),
+        "executor": ToolExecutor(farms, fields, crops, knowledge, readings),
     }
     return ctx
 

@@ -192,5 +192,21 @@
     "expect_tools": [
       "list_crops"
     ]
+  },
+  {
+    "id": "assistant_soil_moisture_simulated",
+    "screen": "assistant",
+    "farm": "Sample farm (seed check)",
+    "question": "What is the soil moisture on the Sample field over the last 7 days, and is the reading real or simulated?",
+    "must_contain": [
+      "simulated"
+    ],
+    "must_contain_any": [
+      "%",
+      "percent"
+    ],
+    "expect_tools": [
+      "get_soil_moisture"
+    ]
   }
 ]
