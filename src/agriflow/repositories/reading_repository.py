@@ -1,0 +1,83 @@
+"""Reading repository: the only code that queries the soil and weather hypertables."""
+
+from datetime import datetime
+from uuid import UUID
+
+from sqlalchemy import select
+from sqlalchemy.dialects.postgresql import insert
+from sqlalchemy.orm import Session
+
+from agriflow.db.models import SoilMoistureRow, WeatherRow
+from agriflow.domain.timeseries import SoilMoistureReading, WeatherReading
+
+
+class ReadingRepository:
+    def __init__(self, session: Session) -> None:
+        self._session = session
+
+    def add_soil(self, readings: list[SoilMoistureReading]) -> int:
+        """Insert readings. A reading already stored for the same field, depth and hour is skipped."""
+        if not readings:
+            return 0
+        stmt = (
+            insert(SoilMoistureRow)
+            .values([r.model_dump() for r in readings])
+            .on_conflict_do_nothing(index_elements=["field_id", "depth_cm", "observed_at"])
+            .returning(SoilMoistureRow.observed_at)
+        )
+        # Count the rows actually inserted. rowcount is not reliable for multi-row inserts.
+        inserted = len(self._session.execute(stmt).all())
+        self._session.commit()
+        return inserted
+
+    def add_weather(self, readings: list[WeatherReading]) -> int:
+        if not readings:
+            return 0
+        stmt = (
+            insert(WeatherRow)
+            .values([r.model_dump() for r in readings])
+            .on_conflict_do_nothing(index_elements=["farm_id", "observed_at"])
+            .returning(WeatherRow.observed_at)
+        )
+        inserted = len(self._session.execute(stmt).all())
+        self._session.commit()
+        return inserted
+
+    def soil_since(self, field_id: UUID, since: datetime, depth_cm: int) -> list[SoilMoistureReading]:
+        stmt = (
+            select(SoilMoistureRow)
+            .where(
+                SoilMoistureRow.field_id == field_id,
+                SoilMoistureRow.depth_cm == depth_cm,
+                SoilMoistureRow.observed_at >= since,
+            )
+            .order_by(SoilMoistureRow.observed_at)
+        )
+        return [
+            SoilMoistureReading(
+                field_id=r.field_id,
+                observed_at=r.observed_at,
+                depth_cm=r.depth_cm,
+                moisture_pct=r.moisture_pct,
+                source=r.source,
+            )
+            for r in self._session.scalars(stmt).all()
+        ]
+
+    def weather_since(self, farm_id: UUID, since: datetime) -> list[WeatherReading]:
+        stmt = (
+            select(WeatherRow)
+            .where(WeatherRow.farm_id == farm_id, WeatherRow.observed_at >= since)
+            .order_by(WeatherRow.observed_at)
+        )
+        return [
+            WeatherReading(
+                farm_id=r.farm_id,
+                observed_at=r.observed_at,
+                temp_c=r.temp_c,
+                rain_mm=r.rain_mm,
+                humidity_pct=r.humidity_pct,
+                source=r.source,
+            )
+            for r in self._session.scalars(stmt).all()
+        ]

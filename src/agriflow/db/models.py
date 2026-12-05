@@ -83,3 +83,35 @@ class KnowledgeChunkRow(Base):
     text: Mapped[str] = mapped_column(Text)
     embedding: Mapped[list[float]] = mapped_column(Vector(1024))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
+class SoilMoistureRow(Base):
+    """One soil moisture reading. A TimescaleDB hypertable on observed_at (see the Phase 10 migration).
+
+    The primary key must include observed_at, the partitioning column, so it is part of the key.
+    """
+
+    __tablename__ = "soil_moisture_readings"
+
+    field_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("fields.id", ondelete="CASCADE"), primary_key=True
+    )
+    depth_cm: Mapped[int] = mapped_column(Integer, primary_key=True)
+    observed_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), primary_key=True)
+    moisture_pct: Mapped[float] = mapped_column(Float)
+    source: Mapped[str] = mapped_column(String(50))
+
+
+class WeatherRow(Base):
+    """One hourly weather reading for a farm. A TimescaleDB hypertable on observed_at."""
+
+    __tablename__ = "weather_readings"
+
+    farm_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("farms.id", ondelete="CASCADE"), primary_key=True
+    )
+    observed_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), primary_key=True)
+    temp_c: Mapped[float] = mapped_column(Float)
+    rain_mm: Mapped[float] = mapped_column(Float)
+    humidity_pct: Mapped[float] = mapped_column(Float)
+    source: Mapped[str] = mapped_column(String(50))

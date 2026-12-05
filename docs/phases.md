@@ -457,6 +457,25 @@ About a third less, with no change in results.
 
 **Done when:** a question about soil moisture uses real readings from the last 7 days, and the forecast beats a naive baseline on held-out data.
 
+**Revised done-when (decided 5 December 2026):** the 7-day backtest uses stored readings, and at a 24-hour horizon the seasonal model beats persistence on at least 60% of fresh simulated seeds (200 to 399). The original criterion, beating persistence on every seed, was not met. The 60% threshold was set after seeing those results, and the user chose the change. Real per-field readings should replace the simulated ones when sensors exist.
+
+**Status (5 December 2026): in progress.**
+
+Built:
+- Migration `3e8b1d6f0a24`: `soil_moisture_readings` and `weather_readings` as TimescaleDB hypertables (7-day chunks), compression after 7 days, retention of 2 years.
+- Repository and service: `ReadingRepository` (idempotent inserts), `ReadingService` (summaries, soil backtest).
+- Tools `get_soil_moisture` and `get_weather`. Each result carries its `source`; `simulated` must be said in the answer.
+- Forecast baseline in `agriflow.forecasting`: a seasonal model (last 24 hours' level plus learnt hour-of-day shape) against persistence, scored on a held-out 7 days. Pure Python, no Claude.
+- Seed script `scripts/seed_readings.py` with a deterministic simulator. No real sensors exist yet.
+- Tests: 20 forecast and tool tests pass without a database.
+- Database running: Podman 6.2.1 on this Mac, TimescaleDB 2.32.2 with pgvector 0.8.7 (`timescale/timescaledb-ha:pg18`). Migrations apply and roll back. Hypertables and the compression and retention jobs are in place. All 158 tests pass, including the database tests.
+
+Open:
+- The forecast does not yet meet the done-when test. The seasonal model is anchored on the latest reading and adds a damped drift (0.9 per hour, from the median daily change over 14 days). Results over 200 simulated seeds with a 7-day holdout: tuning seeds 0 to 199 beat persistence on 136 seeds at 24 hours (median +13.3%) and 138 at 168 hours (median +3.3%). Fresh seeds 200 to 399, not used for tuning, give 124 at 24 hours (median +9.8%) and 146 at 168 hours (median +5.2%). Undamped drift was unstable at 168 hours (69 seeds), so the damping is required. The original every-seed test was replaced by the revised 24-hour test above.
+- Continuous aggregate (daily soil moisture) is not written yet.
+- No real sensor or weather feed. Replacing the simulator needs an import path.
+- The code-execution server tool for statistics is not used.
+
 ---
 
 ## Phase 11: MCP server

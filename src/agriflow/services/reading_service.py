@@ -1,0 +1,105 @@
+"""Reading use cases: short summaries for the agent, and a backtest of the soil forecast.
+
+Summaries are computed here, not by Claude, so the numbers are exact. Claude reads them and explains.
+"""
+
+from collections.abc import Callable
+from datetime import UTC, datetime, timedelta
+from statistics import fmean
+from uuid import UUID
+
+from agriflow.domain.timeseries import SoilMoistureReading, WeatherReading
+from agriflow.forecasting.baseline import Backtest, Observation, backtest
+from agriflow.forecasting.simulate import DEFAULT_DEPTH_CM
+from agriflow.repositories.reading_repository import ReadingRepository
+from agriflow.services.errors import BusinessRuleError
+from agriflow.services.farm_service import FarmService
+from agriflow.services.field_service import FieldService
+
+MAX_DAYS = 30
+# The backtest needs about two months of hourly soil readings.
+BACKTEST_HISTORY_DAYS = 60
+
+
+def _utc_now() -> datetime:
+    return datetime.now(UTC)
+
+
+def _daily(rows, value, combine) -> list[dict]:
+    """Group readings by UTC day and combine each day's values (mean for levels, sum for rain)."""
+    by_day: dict[str, list[float]] = {}
+    for r in rows:
+        by_day.setdefault(r.observed_at.date().isoformat(), []).append(value(r))
+    return [{"date": day, "value": round(combine(vals), 1)} for day, vals in sorted(by_day.items())]
+
+
+class ReadingService:
+    def __init__(
+        self,
+        fields: FieldService,
+        farms: FarmService,
+        readings: ReadingRepository,
+        clock: Callable[[], datetime] = _utc_now,
+    ) -> None:
+        self._fields = fields
+        self._farms = farms
+        self._readings = readings
+        self._clock = clock
+
+    def _since(self, days: int) -> datetime:
+        if not 1 <= days <= MAX_DAYS:
+            raise BusinessRuleError(f"days must be between 1 and {MAX_DAYS}")
+        return self._clock() - timedelta(days=days)
+
+    def soil_moisture_summary(self, field_id: UUID, days: int = 7) -> dict:
+        self._fields.get(field_id)  # raises NotFoundError for an unknown field
+        rows: list[SoilMoistureReading] = self._readings.soil_since(
+            field_id, self._since(days), DEFAULT_DEPTH_CM
+        )
+        base = {"field_id": str(field_id), "depth_cm": DEFAULT_DEPTH_CM, "days": days}
+        if not rows:
+            return {**base, "count": 0, "note": "No soil moisture readings in this period."}
+        values = [r.moisture_pct for r in rows]
+        latest = rows[-1]
+        return {
+            **base,
+            "count": len(rows),
+            "sources": sorted({r.source for r in rows}),
+            "latest": {
+                "observed_at": latest.observed_at.isoformat(),
+                "moisture_pct": latest.moisture_pct,
+            },
+            "min_pct": round(min(values), 1),
+            "max_pct": round(max(values), 1),
+            "mean_pct": round(fmean(values), 1),
+            "daily_mean_pct": _daily(rows, lambda r: r.moisture_pct, fmean),
+        }
+
+    def weather_summary(self, farm_id: UUID, days: int = 7) -> dict:
+        self._farms.get(farm_id)  # raises NotFoundError for an unknown farm
+        rows: list[WeatherReading] = self._readings.weather_since(farm_id, self._since(days))
+        base = {"farm_id": str(farm_id), "days": days}
+        if not rows:
+            return {**base, "count": 0, "note": "No weather readings in this period."}
+        return {
+            **base,
+            "count": len(rows),
+            "sources": sorted({r.source for r in rows}),
+            "total_rain_mm": round(sum(r.rain_mm for r in rows), 1),
+            "min_temp_c": round(min(r.temp_c for r in rows), 1),
+            "max_temp_c": round(max(r.temp_c for r in rows), 1),
+            "mean_humidity_pct": round(fmean(r.humidity_pct for r in rows), 1),
+            "daily_rain_mm": _daily(rows, lambda r: r.rain_mm, sum),
+        }
+
+    def soil_moisture_backtest(self, field_id: UUID, holdout_hours: int = 168) -> Backtest:
+        """Score the soil moisture forecast on the last `holdout_hours` of stored readings."""
+        self._fields.get(field_id)
+        rows = self._readings.soil_since(
+            field_id, self._clock() - timedelta(days=BACKTEST_HISTORY_DAYS), DEFAULT_DEPTH_CM
+        )
+        series = [Observation(at=r.observed_at, value=r.moisture_pct) for r in rows]
+        try:
+            return backtest(series, holdout_hours)
+        except ValueError as exc:
+            raise BusinessRuleError(str(exc)) from exc

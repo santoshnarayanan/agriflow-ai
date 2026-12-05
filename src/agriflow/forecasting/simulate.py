@@ -1,0 +1,64 @@
+"""Simulated soil moisture and weather, for development and tests until real sensors exist.
+
+Every row this module makes is labelled source="simulated", so no answer can present it as
+a real sensor reading. The output is deterministic for a given seed.
+
+The model: moisture dries slowly each hour, rain events add water, and a small daily cycle
+(drier in the afternoon) rides on top, plus noise.
+"""
+
+import math
+import random
+from datetime import datetime, timedelta
+from uuid import UUID
+
+from agriflow.domain.timeseries import SoilMoistureReading, WeatherReading
+
+SIMULATED = "simulated"
+DEFAULT_DEPTH_CM = 30
+
+
+def simulate_soil_moisture(
+    field_id: UUID, start: datetime, hours: int, seed: int, depth_cm: int = DEFAULT_DEPTH_CM
+) -> list[SoilMoistureReading]:
+    rng = random.Random(seed)
+    level = 30.0
+    readings: list[SoilMoistureReading] = []
+    for i in range(hours):
+        at = start + timedelta(hours=i)
+        level -= 0.04  # slow drying
+        if rng.random() < 0.02:  # a rain event adds water
+            level += rng.uniform(3.0, 9.0)
+        level = min(max(level, 12.0), 45.0)
+        daily = -0.8 * math.cos(2 * math.pi * (at.hour - 15) / 24)  # driest around 15:00
+        value = min(max(level + daily + rng.gauss(0, 0.3), 0.0), 100.0)
+        readings.append(
+            SoilMoistureReading(
+                field_id=field_id,
+                observed_at=at,
+                depth_cm=depth_cm,
+                moisture_pct=round(value, 2),
+                source=SIMULATED,
+            )
+        )
+    return readings
+
+
+def simulate_weather(farm_id: UUID, start: datetime, hours: int, seed: int) -> list[WeatherReading]:
+    rng = random.Random(seed)
+    readings: list[WeatherReading] = []
+    for i in range(hours):
+        at = start + timedelta(hours=i)
+        daily_temp = 22 + 7 * math.sin(2 * math.pi * (at.hour - 9) / 24)
+        rain = rng.uniform(0, 6) if rng.random() < 0.03 else 0.0
+        readings.append(
+            WeatherReading(
+                farm_id=farm_id,
+                observed_at=at,
+                temp_c=round(daily_temp + rng.gauss(0, 0.8), 1),
+                rain_mm=round(rain, 1),
+                humidity_pct=round(min(max(70 - (daily_temp - 22) * 2 + rng.gauss(0, 3), 20), 100), 1),
+                source=SIMULATED,
+            )
+        )
+    return readings

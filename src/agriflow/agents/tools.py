@@ -19,6 +19,7 @@ from agriflow.services.errors import BusinessRuleError, NotFoundError
 from agriflow.services.farm_service import FarmService
 from agriflow.services.field_service import FieldService
 from agriflow.services.knowledge_service import KnowledgeService
+from agriflow.services.reading_service import MAX_DAYS, ReadingService
 
 MAX_ITEMS_PER_CALL = 20
 MAX_PASSAGE_CHARS = 600
@@ -65,6 +66,43 @@ TOOL_DEFINITIONS: list[dict[str, Any]] = [
         ),
     },
     {
+        "name": "get_soil_moisture",
+        "description": (
+            "Get soil moisture readings for a field over the last few days: the latest reading, "
+            "the minimum, maximum and mean, and the daily means. Each result says its source. "
+            "A source of 'simulated' means the reading is generated for testing, not measured in the field, "
+            "and the answer must say so. Returns no readings when none are stored for the period."
+        ),
+        "strict": True,
+        "input_schema": _strict_object(
+            {
+                "field_id": {"type": "string", "description": "The field's UUID."},
+                "days": {
+                    "type": "integer",
+                    "description": f"How many days back to look, from 1 to {MAX_DAYS}.",
+                },
+            }
+        ),
+    },
+    {
+        "name": "get_weather",
+        "description": (
+            "Get weather for a farm over the last few days: total rain, the temperature range, the mean "
+            "humidity and the daily rain. Each result says its source; a source of 'simulated' means generated "
+            "test data, and the answer must say so. Returns no readings when none are stored for the period."
+        ),
+        "strict": True,
+        "input_schema": _strict_object(
+            {
+                "farm_id": {"type": "string", "description": "The farm's UUID."},
+                "days": {
+                    "type": "integer",
+                    "description": f"How many days back to look, from 1 to {MAX_DAYS}.",
+                },
+            }
+        ),
+    },
+    {
         "name": "search_knowledge",
         "description": (
             "Search the agronomy knowledge base of uploaded documents for passages that answer a "
@@ -99,6 +137,18 @@ class _NoInput(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
 
+class _FieldDays(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    field_id: UUID
+    days: int = Field(default=7, ge=1, le=MAX_DAYS)
+
+
+class _FarmDays(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    farm_id: UUID
+    days: int = Field(default=7, ge=1, le=MAX_DAYS)
+
+
 class _Question(BaseModel):
     model_config = ConfigDict(extra="forbid")
     question: str = Field(min_length=1, max_length=1000)
@@ -111,17 +161,21 @@ class ToolExecutor:
         fields: FieldService,
         crops: CropService,
         knowledge: KnowledgeService | None = None,
+        readings: ReadingService | None = None,
     ) -> None:
         self._farms = farms
         self._fields = fields
         self._crops = crops
         self._knowledge = knowledge
+        self._readings = readings
         self._handlers = {
             "list_farms": (_NoInput, self._list_farms),
             "get_farm": (_FarmId, self._get_farm),
             "list_fields": (_FarmId, self._list_fields),
             "list_crops": (_FieldId, self._list_crops),
             "search_knowledge": (_Question, self._search_knowledge),
+            "get_soil_moisture": (_FieldDays, self._get_soil_moisture),
+            "get_weather": (_FarmDays, self._get_weather),
         }
 
     def definitions(self) -> list[dict[str, Any]]:
@@ -130,9 +184,12 @@ class ToolExecutor:
         When the knowledge base is empty, search_knowledge is left out, so a question
         takes one round instead of two. The search would only return nothing.
         """
+        unavailable = set()
         if self._knowledge is None or not self._knowledge.has_documents():
-            return [d for d in TOOL_DEFINITIONS if d["name"] != "search_knowledge"]
-        return list(TOOL_DEFINITIONS)
+            unavailable.add("search_knowledge")
+        if self._readings is None:
+            unavailable |= {"get_soil_moisture", "get_weather"}
+        return [d for d in TOOL_DEFINITIONS if d["name"] not in unavailable]
 
     def run(self, name: str, raw_input: dict[str, Any]) -> tuple[str, bool]:
         """Return (JSON text for Claude, is_error)."""
@@ -163,6 +220,16 @@ class ToolExecutor:
     def _list_crops(self, args: _FieldId) -> list[dict]:
         crops = self._crops.list_for_field(args.field_id)[:MAX_ITEMS_PER_CALL]
         return [c.model_dump(mode="json") for c in crops]
+
+    def _get_soil_moisture(self, args: _FieldDays) -> dict:
+        if self._readings is None:
+            raise BusinessRuleError("Soil moisture readings are not available right now.")
+        return self._readings.soil_moisture_summary(args.field_id, args.days)
+
+    def _get_weather(self, args: _FarmDays) -> dict:
+        if self._readings is None:
+            raise BusinessRuleError("Weather readings are not available right now.")
+        return self._readings.weather_summary(args.farm_id, args.days)
 
     def _search_knowledge(self, args: _Question) -> dict:
         if self._knowledge is None:

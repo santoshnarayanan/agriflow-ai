@@ -1,9 +1,9 @@
 # Podman compose: local PostgreSQL 18 for AGRIFLOW-AI.
 # Start: podman compose up -d db
-# TimescaleDB is added in a later phase (phase 2b).
+# Phase 10: the image adds TimescaleDB (hypertables for soil and weather readings).
 services:
   db:
-    image: docker.io/library/postgres:18
+    image: docker.io/timescale/timescaledb-ha:pg18
     container_name: agriflow-db
     environment:
       POSTGRES_USER: agriflow

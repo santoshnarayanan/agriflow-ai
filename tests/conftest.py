@@ -44,7 +44,7 @@ def session(engine: Engine) -> Session:
     finally:
         db.rollback()
         # Clean all rows so each test starts empty
-        db.execute(text("TRUNCATE crops, fields, farms, knowledge_chunks CASCADE"))
+        db.execute(text("TRUNCATE crops, fields, farms, knowledge_chunks, soil_moisture_readings, weather_readings CASCADE"))
         db.commit()
         db.close()
 
