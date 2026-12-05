@@ -6,14 +6,14 @@ Full vision: `project-knowledge/Project Envison.txt`. Background documents are i
 
 ## Stack
 - Python 3.11+ (3.11 is installed locally), FastAPI, SQLAlchemy 2.x, Pydantic v2
-- PostgreSQL 18 in Podman (`compose.yaml`); TimescaleDB is added in a later phase
+- PostgreSQL 18 with TimescaleDB and pgvector in Podman (`compose.yaml`, image `timescale/timescaledb-ha:pg18`)
 - Claude via the official `anthropic` Python SDK only. Never use OpenAI-compatible shims.
 - Frontend (later phase): React + Vite
 - Git hosting: GitHub. Never commit `.env`.
 
 ## Commands
 - Setup: `python -m venv .venv` then `.venv\Scripts\activate` then `pip install -e ".[dev]"`
-- Database: start the Podman container as in `README.md` (PostgreSQL 18 with pgvector, port 5433). Enable the `vector` extension in both `agriflow` and `agriflow_test`. `podman compose` is not installed.
+- Database: start the Podman container as in `README.md` (PostgreSQL 18 with TimescaleDB and pgvector, port 5433). Enable the `vector` extension in both `agriflow` and `agriflow_test`, and `timescaledb` in `agriflow`. `podman compose` is not installed.
 - Migrations: `python -m alembic upgrade head` (new migration: `python -m alembic revision --autogenerate -m "message"`)
 - Tests (no API calls): `pytest`
 - Lint: `ruff check .`
@@ -62,7 +62,7 @@ Use `127.0.0.1`, not `localhost`. On Windows, `localhost` adds about ten seconds
 7. Vision and PDFs (done)
 8. RAG with citations (done)
 9. Cost, caching, Batches and evals (done; batch charge on the Console still to confirm)
-10. Time-series data (TimescaleDB) and forecasting (current, next to start)
+10. Time-series data (TimescaleDB) and forecasting (in progress; branch `feature/phase-10-timeseries`)
 11. MCP server
 12. Multi-agent orchestrator
 13. Feedback and adaptive ranking

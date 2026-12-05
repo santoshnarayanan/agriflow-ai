@@ -640,3 +640,53 @@ flowchart TB
 | Schema changes | Alembic migrations | Phase 2 in `docs/phases.md` |
 | Frontend | React + TypeScript + Vite | `docs/phases.md` (Phase 11) |
 | Default model | Haiku 5.5 at runtime, Sonnet 5.5 for orchestration | `CLAUDE.md` |
+
+---
+
+## 16. Time-series storage and jobs (Phase 10)
+
+Soil moisture and weather readings are stored in TimescaleDB hypertables, inside the Podman PostgreSQL container. The migration `3e8b1d6f0a24` creates them, and `scripts/seed_readings.py` loads simulated rows. Only the database runs the scheduled jobs. Nothing in the Python code calls `run_job` or `compress_chunk`.
+
+```mermaid
+flowchart TD
+    subgraph Source["Source code in this repo"]
+        M["Migration 3e8b1d6f0a24"]
+        S["scripts/seed_readings.py"]
+        R["ReadingRepository add_soil and add_weather"]
+    end
+
+    subgraph Podman["Podman VM: agriflow-db container, PostgreSQL 18 with TimescaleDB 2.32.2"]
+        T["Plain tables soil_moisture_readings and weather_readings"]
+        H["create_hypertable on observed_at, 7-day chunk interval"]
+        P["Policies stored as jobs: 1004 and 1006 compression, 1005 and 1007 retention"]
+        INS["INSERT ... ON CONFLICT DO NOTHING"]
+        C["New chunk table _hyper_N_M_chunk for the 7-day window"]
+        BG["Background workers: launcher and scheduler"]
+        CJ["policy_compression every 12 hours"]
+        RJ["policy_retention every 1 day"]
+        CMP["Chunks ending more than 7 days ago: compressed"]
+        DEL["Chunks older than 2 years: dropped"]
+    end
+
+    subgraph Mac["Your Mac"]
+        PG["pgAdmin or psql at 127.0.0.1:5433"]
+        MAN["Manual CALL run_job by job ID"]
+    end
+
+    M --> T --> H --> P
+    S --> R --> INS --> C
+    P --> BG
+    BG --> CJ --> CMP
+    BG --> RJ --> DEL
+    MAN -.-> CJ
+    PG -.->|"reads chunks and jobs views"| C
+```
+
+**How to read it**
+
+- **Setup:** the migration creates the tables, makes them hypertables, and registers the compression and retention policies as jobs.
+- **Writes:** an insert into a week with no chunk creates the chunk. Only inserts create chunks.
+- **Jobs:** the background workers run compression and retention on schedule. They don't add rows.
+- **Inspecting:** `timescaledb_information.chunks`, `timescaledb_information.jobs` and `pg_stat_activity` show chunks, jobs and workers.
+
+**Verified:** 1,440 soil and 1,440 weather rows across 10 chunks each. Eight chunks per table are compressed after a manual `run_job`. The retention job ran on schedule and succeeded, and dropped nothing, because no chunk is older than 2 years.
