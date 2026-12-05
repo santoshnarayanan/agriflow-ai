@@ -45,6 +45,9 @@ class FakeReadings:
     def weather_since(self, farm_id, since):
         return [r for r in self.weather if r.farm_id == farm_id and r.observed_at >= since]
 
+    def soil_temperature_since(self, field_id, since, depth_cm):
+        return []
+
 
 def _service(soil=None, weather=None) -> ReadingService:
     start = NOW - timedelta(days=10)
@@ -191,3 +194,39 @@ def test_forecast_hours_out_of_range_are_rejected(hours):
         "get_soil_moisture_forecast", {"field_id": str(FIELD), "hours": hours}
     )
     assert is_error is True
+
+
+def test_soil_temperature_tool_returns_summary_with_source():
+    import json
+
+    from agriflow.forecasting.simulate import simulate_soil_temperature
+
+    start = NOW - timedelta(days=10)
+
+    class TempReadings(FakeReadings):
+        def soil_temperature_since(self, field_id, since, depth_cm):
+            return [r for r in self.temp if r.observed_at >= since]
+
+    service = ReadingService(FakeFields(), FakeFarms(), TempReadings([], []), clock=lambda: NOW)
+    service._readings.temp = simulate_soil_temperature(FIELD, start, 24 * 10, seed=4)
+    output, is_error = _executor(service).run(
+        "get_soil_temperature", {"field_id": str(FIELD), "days": 7}
+    )
+    assert is_error is False
+    data = json.loads(output)
+    assert data["sources"] == ["simulated"]
+    assert data["count"] == 168
+    assert data["min_c"] <= data["mean_c"] <= data["max_c"]
+
+
+def test_soil_temperature_tool_is_offered_only_with_reading_service():
+    assert "get_soil_temperature" in {d["name"] for d in _executor(_service()).definitions()}
+    assert "get_soil_temperature" not in {d["name"] for d in _executor(None).definitions()}
+
+
+def test_soil_temperature_no_readings_is_a_note():
+    output, is_error = _executor(_service()).run(
+        "get_soil_temperature", {"field_id": str(FIELD), "days": 7}
+    )
+    assert is_error is False
+    assert "No soil temperature readings" in output

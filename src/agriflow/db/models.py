@@ -102,6 +102,20 @@ class SoilMoistureRow(Base):
     source: Mapped[str] = mapped_column(String(50))
 
 
+class SoilTemperatureRow(Base):
+    """One soil temperature reading. A TimescaleDB hypertable on observed_at (Phase 10 migration)."""
+
+    __tablename__ = "soil_temperature_readings"
+
+    field_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("fields.id", ondelete="CASCADE"), primary_key=True
+    )
+    depth_cm: Mapped[int] = mapped_column(Integer, primary_key=True)
+    observed_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), primary_key=True)
+    temperature_c: Mapped[float] = mapped_column(Float)
+    source: Mapped[str] = mapped_column(String(50))
+
+
 class WeatherRow(Base):
     """One hourly weather reading for a farm. A TimescaleDB hypertable on observed_at."""
 

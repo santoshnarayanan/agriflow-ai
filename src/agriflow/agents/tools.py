@@ -85,6 +85,25 @@ TOOL_DEFINITIONS: list[dict[str, Any]] = [
         ),
     },
     {
+        "name": "get_soil_temperature",
+        "description": (
+            "Get soil temperature in degrees Celsius for a field over the last few days, at 30 cm: "
+            "the latest reading, the minimum, maximum and mean, and the daily means. Each result says its "
+            "source; 'simulated' means generated test data, not measured in the field, and the answer must say so. "
+            "Use this for soil temperature, not for air temperature (use get_weather for that)."
+        ),
+        "strict": True,
+        "input_schema": _strict_object(
+            {
+                "field_id": {"type": "string", "description": "The field's UUID."},
+                "days": {
+                    "type": "integer",
+                    "description": f"How many days back to look, from 1 to {MAX_DAYS}.",
+                },
+            }
+        ),
+    },
+    {
         "name": "get_weather",
         "description": (
             "Get weather for a farm over the last few days: total rain, the temperature range, the mean "
@@ -203,6 +222,7 @@ class ToolExecutor:
             "get_soil_moisture": (_FieldDays, self._get_soil_moisture),
             "get_weather": (_FarmDays, self._get_weather),
             "get_soil_moisture_forecast": (_FieldHours, self._get_soil_moisture_forecast),
+            "get_soil_temperature": (_FieldDays, self._get_soil_temperature),
         }
 
     def definitions(self) -> list[dict[str, Any]]:
@@ -215,7 +235,12 @@ class ToolExecutor:
         if self._knowledge is None or not self._knowledge.has_documents():
             unavailable.add("search_knowledge")
         if self._readings is None:
-            unavailable |= {"get_soil_moisture", "get_weather", "get_soil_moisture_forecast"}
+            unavailable |= {
+                "get_soil_moisture",
+                "get_soil_temperature",
+                "get_weather",
+                "get_soil_moisture_forecast",
+            }
         return [d for d in TOOL_DEFINITIONS if d["name"] not in unavailable]
 
     def run(self, name: str, raw_input: dict[str, Any]) -> tuple[str, bool]:
@@ -257,6 +282,11 @@ class ToolExecutor:
         if self._readings is None:
             raise BusinessRuleError("Soil moisture forecasts are not available right now.")
         return self._readings.soil_moisture_forecast(args.field_id, args.hours)
+
+    def _get_soil_temperature(self, args: _FieldDays) -> dict:
+        if self._readings is None:
+            raise BusinessRuleError("Soil temperature readings are not available right now.")
+        return self._readings.soil_temperature_summary(args.field_id, args.days)
 
     def _get_weather(self, args: _FarmDays) -> dict:
         if self._readings is None:

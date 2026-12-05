@@ -11,7 +11,11 @@ from sqlalchemy import select
 
 from agriflow.db.models import FarmRow, FieldRow
 from agriflow.db.session import get_session_factory
-from agriflow.forecasting.simulate import simulate_soil_moisture, simulate_weather
+from agriflow.forecasting.simulate import (
+    simulate_soil_moisture,
+    simulate_soil_temperature,
+    simulate_weather,
+)
 from agriflow.repositories.reading_repository import ReadingRepository
 
 
@@ -31,6 +35,7 @@ def main() -> None:
         for field in session.scalars(select(FieldRow)).all():
             seed = field.id.int % (2**31)  # the same field always gets the same simulated series
             soil_total += repo.add_soil(simulate_soil_moisture(field.id, start, hours, seed))
+            repo.add_soil_temperature(simulate_soil_temperature(field.id, start, hours, seed))
         for farm in session.scalars(select(FarmRow)).all():
             seed = farm.id.int % (2**31)
             weather_total += repo.add_weather(simulate_weather(farm.id, start, hours, seed))

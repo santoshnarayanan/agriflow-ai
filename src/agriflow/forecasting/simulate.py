@@ -12,7 +12,7 @@ import random
 from datetime import datetime, timedelta
 from uuid import UUID
 
-from agriflow.domain.timeseries import SoilMoistureReading, WeatherReading
+from agriflow.domain.timeseries import SoilMoistureReading, SoilTemperatureReading, WeatherReading
 
 SIMULATED = "simulated"
 DEFAULT_DEPTH_CM = 30
@@ -38,6 +38,28 @@ def simulate_soil_moisture(
                 observed_at=at,
                 depth_cm=depth_cm,
                 moisture_pct=round(value, 2),
+                source=SIMULATED,
+            )
+        )
+    return readings
+
+
+def simulate_soil_temperature(
+    field_id: UUID, start: datetime, hours: int, seed: int, depth_cm: int = DEFAULT_DEPTH_CM
+) -> list[SoilTemperatureReading]:
+    """Soil warms through the day and cools at night, a little behind the air."""
+    rng = random.Random(seed)
+    readings: list[SoilTemperatureReading] = []
+    for i in range(hours):
+        at = start + timedelta(hours=i)
+        daily = 14 + 6 * math.sin(2 * math.pi * (at.hour - 10) / 24)  # warmest around 16:00
+        value = daily + rng.gauss(0, 0.3)
+        readings.append(
+            SoilTemperatureReading(
+                field_id=field_id,
+                observed_at=at,
+                depth_cm=depth_cm,
+                temperature_c=round(value, 2),
                 source=SIMULATED,
             )
         )

@@ -27,7 +27,7 @@ class FarmAgent:
             "Call a tool whenever you need a fact, rather than guessing. "
             "Before saying what is or is not planted on a field, call list_crops for that field. "
             "Never say you did not check when a tool could have answered. "
-            "For soil moisture, call get_soil_moisture; for a forecast, call get_soil_moisture_forecast and "
+            "For soil moisture, call get_soil_moisture; for soil temperature, call get_soil_temperature; for a forecast, call get_soil_moisture_forecast and "
             "explain it as an estimate with its reliability check; for rain and temperature, call get_weather. "
             "If a result's source is 'simulated', say the figures are simulated test data, not field measurements. "
             "For general farming guidance, use search_knowledge, and cite the document and page "

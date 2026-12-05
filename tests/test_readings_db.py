@@ -44,3 +44,14 @@ def test_weather_insert_and_query(session):
     repo = ReadingRepository(session)
     assert repo.add_weather(simulate_weather(farm.id, START, 24, seed=2)) == 24
     assert len(repo.weather_since(farm.id, START)) == 24
+
+
+def test_soil_temperature_insert_is_idempotent_and_queryable(session):
+    from agriflow.forecasting.simulate import simulate_soil_temperature
+
+    _, field = _farm_and_field(session)
+    repo = ReadingRepository(session)
+    readings = simulate_soil_temperature(field.id, START, 48, seed=1)
+    assert repo.add_soil_temperature(readings) == 48
+    assert repo.add_soil_temperature(readings) == 0
+    assert len(repo.soil_temperature_since(field.id, START, depth_cm=30)) == 48

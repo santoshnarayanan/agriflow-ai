@@ -76,6 +76,28 @@ class ReadingService:
             "daily_mean_pct": _daily(rows, lambda r: r.moisture_pct, fmean),
         }
 
+    def soil_temperature_summary(self, field_id: UUID, days: int = 7) -> dict:
+        self._fields.get(field_id)
+        rows = self._readings.soil_temperature_since(field_id, self._since(days), DEFAULT_DEPTH_CM)
+        base = {"field_id": str(field_id), "depth_cm": DEFAULT_DEPTH_CM, "days": days}
+        if not rows:
+            return {**base, "count": 0, "note": "No soil temperature readings in this period."}
+        values = [r.temperature_c for r in rows]
+        latest = rows[-1]
+        return {
+            **base,
+            "count": len(rows),
+            "sources": sorted({r.source for r in rows}),
+            "latest": {
+                "observed_at": latest.observed_at.isoformat(),
+                "temperature_c": latest.temperature_c,
+            },
+            "min_c": round(min(values), 1),
+            "max_c": round(max(values), 1),
+            "mean_c": round(fmean(values), 1),
+            "daily_mean_c": _daily(rows, lambda r: r.temperature_c, fmean),
+        }
+
     def weather_summary(self, farm_id: UUID, days: int = 7) -> dict:
         self._farms.get(farm_id)  # raises NotFoundError for an unknown farm
         rows: list[WeatherReading] = self._readings.weather_since(farm_id, self._since(days))

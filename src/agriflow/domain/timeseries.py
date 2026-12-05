@@ -26,6 +26,16 @@ class SoilMoistureReading(BaseModel):
     _check_time = field_validator("observed_at")(_require_timezone)
 
 
+class SoilTemperatureReading(BaseModel):
+    field_id: UUID
+    observed_at: datetime
+    depth_cm: int = PydanticField(gt=0, le=200, description="Depth below the surface, in cm")
+    temperature_c: float = PydanticField(ge=-20, le=60, description="Soil temperature, degrees Celsius")
+    source: str = PydanticField(min_length=1, max_length=50, description="Sensor id or 'simulated'")
+
+    _check_time = field_validator("observed_at")(_require_timezone)
+
+
 class WeatherReading(BaseModel):
     farm_id: UUID
     observed_at: datetime

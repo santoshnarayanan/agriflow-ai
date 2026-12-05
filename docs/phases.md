@@ -463,8 +463,9 @@ About a third less, with no change in results.
 
 Built:
 - Migration `3e8b1d6f0a24`: `soil_moisture_readings` and `weather_readings` as TimescaleDB hypertables (7-day chunks), compression after 7 days, retention of 2 years.
+- Migration `c4a7e2f19b30`: `soil_temperature_readings` as a TimescaleDB hypertable, with the same compression and retention. Tool `get_soil_temperature`, with the simulated source labelled.
 - Repository and service: `ReadingRepository` (idempotent inserts), `ReadingService` (summaries, soil backtest).
-- Tools `get_soil_moisture` and `get_weather`. Each result carries its `source`; `simulated` must be said in the answer.
+- Tools `get_soil_moisture`, `get_soil_temperature`, `get_soil_moisture_forecast` and `get_weather`. Each result carries its `source`; `simulated` must be said in the answer.
 - Forecast baseline in `agriflow.forecasting`: a seasonal model (last 24 hours' level plus learnt hour-of-day shape) against persistence, scored on a held-out 7 days. Pure Python, no Claude.
 - Seed script `scripts/seed_readings.py` with a deterministic simulator. No real sensors exist yet.
 - Tests: 20 forecast and tool tests pass without a database.

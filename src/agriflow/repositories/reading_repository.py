@@ -7,8 +7,8 @@ from sqlalchemy import select
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session
 
-from agriflow.db.models import SoilMoistureRow, WeatherRow
-from agriflow.domain.timeseries import SoilMoistureReading, WeatherReading
+from agriflow.db.models import SoilMoistureRow, SoilTemperatureRow, WeatherRow
+from agriflow.domain.timeseries import SoilMoistureReading, SoilTemperatureReading, WeatherReading
 
 
 class ReadingRepository:
@@ -29,6 +29,42 @@ class ReadingRepository:
         inserted = len(self._session.execute(stmt).all())
         self._session.commit()
         return inserted
+
+    def add_soil_temperature(self, readings: list[SoilTemperatureReading]) -> int:
+        if not readings:
+            return 0
+        stmt = (
+            insert(SoilTemperatureRow)
+            .values([r.model_dump() for r in readings])
+            .on_conflict_do_nothing(index_elements=["field_id", "depth_cm", "observed_at"])
+            .returning(SoilTemperatureRow.observed_at)
+        )
+        inserted = len(self._session.execute(stmt).all())
+        self._session.commit()
+        return inserted
+
+    def soil_temperature_since(
+        self, field_id: UUID, since: datetime, depth_cm: int
+    ) -> list[SoilTemperatureReading]:
+        stmt = (
+            select(SoilTemperatureRow)
+            .where(
+                SoilTemperatureRow.field_id == field_id,
+                SoilTemperatureRow.depth_cm == depth_cm,
+                SoilTemperatureRow.observed_at >= since,
+            )
+            .order_by(SoilTemperatureRow.observed_at)
+        )
+        return [
+            SoilTemperatureReading(
+                field_id=r.field_id,
+                observed_at=r.observed_at,
+                depth_cm=r.depth_cm,
+                temperature_c=r.temperature_c,
+                source=r.source,
+            )
+            for r in self._session.scalars(stmt).all()
+        ]
 
     def add_weather(self, readings: list[WeatherReading]) -> int:
         if not readings:
