@@ -20,6 +20,7 @@ MAX_DAYS = 30
 MAX_FORECAST_HOURS = 72
 # The backtest needs about two months of hourly soil readings.
 BACKTEST_HISTORY_DAYS = 60
+MAX_EVENTS_SHOWN = 20
 
 
 def _utc_now() -> datetime:
@@ -96,6 +97,27 @@ class ReadingService:
             "max_c": round(max(values), 1),
             "mean_c": round(fmean(values), 1),
             "daily_mean_c": _daily(rows, lambda r: r.temperature_c, fmean),
+        }
+
+    def irrigation_summary(self, field_id: UUID, days: int = 14) -> dict:
+        self._fields.get(field_id)
+        events = self._readings.irrigation_since(field_id, self._since(days))
+        base = {"field_id": str(field_id), "days": days}
+        if not events:
+            return {**base, "count": 0, "note": "No irrigation events in this period."}
+        return {
+            **base,
+            "count": len(events),
+            "sources": sorted({e.source for e in events}),
+            "total_applied_mm": round(sum(e.applied_mm for e in events), 1),
+            "last_event": {
+                "observed_at": events[-1].observed_at.isoformat(),
+                "applied_mm": events[-1].applied_mm,
+            },
+            "events": [
+                {"observed_at": e.observed_at.isoformat(), "applied_mm": e.applied_mm}
+                for e in events[-MAX_EVENTS_SHOWN:]
+            ],
         }
 
     def weather_summary(self, farm_id: UUID, days: int = 7) -> dict:

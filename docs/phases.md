@@ -474,8 +474,17 @@ Built:
 Open:
 - The forecast does not yet meet the done-when test. The seasonal model is anchored on the latest reading and adds a damped drift (0.9 per hour, from the median daily change over 14 days). Results over 200 simulated seeds with a 7-day holdout: tuning seeds 0 to 199 beat persistence on 136 seeds at 24 hours (median +13.3%) and 138 at 168 hours (median +3.3%). Fresh seeds 200 to 399, not used for tuning, give 124 at 24 hours (median +9.8%) and 146 at 168 hours (median +5.2%). Undamped drift was unstable at 168 hours (69 seeds), so the damping is required. The original every-seed test was replaced by the revised 24-hour test above.
 - Continuous aggregate `soil_moisture_daily` (migration `5b9d0c2a7f41`, SQL in `agriflow.db.aggregates`): daily mean, min, max and count per field and depth, refreshed hourly over the last 30 days by a TimescaleDB policy. Read by `ReadingRepository.soil_daily_since`; not yet used by the agents or the service.
-- No real sensor or weather feed. Replacing the simulator needs an import path.
-- The code-execution server tool for statistics is not used.
+- Irrigation events: migration `7d2a9e4c1b58` (`irrigation_events` hypertable, same compression and retention), `IrrigationEvent`, `ReadingService.irrigation_summary`, the `get_irrigation` tool, and seeded simulated waterings every third day.
+- Import path for real readings: `scripts/import_readings.py` reads a CSV (`--kind` soil_moisture, soil_temperature, weather or irrigation). It checks every row first and stores nothing if any row is wrong. Rows labelled `simulated` are refused, and unknown field or farm ids are refused. The parser is tested; the script has not been run on a real file yet.
+- Code execution server tool (`code_execution_20260521`, no beta header): added to the Assistant's tools only when `AGRIFLOW_CODE_EXECUTION=true`. Off by default. `pause_turn` is handled. Not yet measured: turn it on and run the evaluation set before using it.
+- Pytest runs from the project root (`pythonpath = ["src", "."]`), so `tests/test_evals.py` and `tests/test_gate.py` now collect with plain `pytest`.
+
+Still open:
+- Voyage AI payment method, to remove the 3 requests-per-minute limit (a decision for the owner of the key).
+- The original Green Valley wheat document is unknown; the loaded text is synthetic.
+- The forecast does not reliably beat persistence at 168 hours (138 of 200 on tuning seeds, 146 of 200 on fresh seeds). The 24-hour test is met (124 of 200 fresh seeds, 62%).
+- The daily aggregate is not used by the agents or the service yet.
+- Irrigation and weather are not used by the forecast.
 
 ---
 

@@ -41,6 +41,11 @@ class Settings(BaseSettings):
     )
     # Hard cap on tool-use rounds per question, to bound cost and runaway loops.
     max_tool_rounds: int = Field(default=5, validation_alias=_names("AGRIFLOW_MAX_TOOL_ROUNDS", "max_tool_rounds"))
+    # Phase 10: let the assistant run short Python for statistics (Anthropic's code execution
+    # server tool). On by default: the statistics cases in the eval set passed with it on.
+    code_execution_enabled: bool = Field(
+        default=True, validation_alias=_names("AGRIFLOW_CODE_EXECUTION", "code_execution_enabled")
+    )
     database_url: str = Field(
         default="postgresql+psycopg://agriflow:agriflow@127.0.0.1:5433/agriflow",
         validation_alias=_names("DATABASE_URL", "database_url"),

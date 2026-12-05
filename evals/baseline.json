@@ -18,6 +18,9 @@
     "soil_ph_5342",
     "soil_ph_phn10",
     "soil_phosphorus_phn10",
-    "soil_refuses_rainfall"
+    "soil_refuses_rainfall",
+    "stats_dry_vs_wet_days",
+    "stats_mean_soil_moisture",
+    "stats_rain_total"
   ]
 }

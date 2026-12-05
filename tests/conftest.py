@@ -34,7 +34,12 @@ def engine() -> Engine:
     # aggregates can be built on them in tests too.
     with eng.begin() as conn:
         conn.execute(text("CREATE EXTENSION IF NOT EXISTS timescaledb"))
-        for table in ("soil_moisture_readings", "soil_temperature_readings", "weather_readings"):
+        for table in (
+            "soil_moisture_readings",
+            "soil_temperature_readings",
+            "weather_readings",
+            "irrigation_events",
+        ):
             conn.execute(
                 text(
                     f"SELECT create_hypertable('{table}', 'observed_at', "
@@ -55,7 +60,7 @@ def session(engine: Engine) -> Session:
     finally:
         db.rollback()
         # Clean all rows so each test starts empty
-        db.execute(text("TRUNCATE crops, fields, farms, knowledge_chunks, soil_moisture_readings, soil_temperature_readings, weather_readings CASCADE"))
+        db.execute(text("TRUNCATE crops, fields, farms, knowledge_chunks, soil_moisture_readings, soil_temperature_readings, weather_readings, irrigation_events CASCADE"))
         db.commit()
         db.close()
 

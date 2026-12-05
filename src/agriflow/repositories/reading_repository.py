@@ -8,8 +8,13 @@ from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session
 
 from agriflow.db.aggregates import SOIL_MOISTURE_DAILY
-from agriflow.db.models import SoilMoistureRow, SoilTemperatureRow, WeatherRow
-from agriflow.domain.timeseries import SoilMoistureReading, SoilTemperatureReading, WeatherReading
+from agriflow.db.models import IrrigationRow, SoilMoistureRow, SoilTemperatureRow, WeatherRow
+from agriflow.domain.timeseries import (
+    IrrigationEvent,
+    SoilMoistureReading,
+    SoilTemperatureReading,
+    WeatherReading,
+)
 
 
 class ReadingRepository:
@@ -112,6 +117,36 @@ class ReadingRepository:
             stmt, {"field_id": field_id, "depth_cm": depth_cm, "since": since}
         ).mappings()
         return [dict(r) for r in rows]
+
+    def add_irrigation(self, events: list[IrrigationEvent]) -> int:
+        """Insert irrigation events. An event already stored for the same field and time is skipped."""
+        if not events:
+            return 0
+        stmt = (
+            insert(IrrigationRow)
+            .values([e.model_dump() for e in events])
+            .on_conflict_do_nothing(index_elements=["field_id", "observed_at"])
+            .returning(IrrigationRow.observed_at)
+        )
+        inserted = len(self._session.execute(stmt).all())
+        self._session.commit()
+        return inserted
+
+    def irrigation_since(self, field_id: UUID, since: datetime) -> list[IrrigationEvent]:
+        stmt = (
+            select(IrrigationRow)
+            .where(IrrigationRow.field_id == field_id, IrrigationRow.observed_at >= since)
+            .order_by(IrrigationRow.observed_at)
+        )
+        return [
+            IrrigationEvent(
+                field_id=r.field_id,
+                observed_at=r.observed_at,
+                applied_mm=r.applied_mm,
+                source=r.source,
+            )
+            for r in self._session.scalars(stmt).all()
+        ]
 
     def weather_since(self, farm_id: UUID, since: datetime) -> list[WeatherReading]:
         stmt = (

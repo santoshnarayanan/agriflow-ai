@@ -4,7 +4,7 @@ CCA topics: read-only tools with strict input validation, and results that say w
 """
 
 from datetime import UTC, datetime, timedelta
-from uuid import UUID
+from uuid import UUID, uuid4
 
 import pytest
 from pydantic import ValidationError
@@ -46,6 +46,9 @@ class FakeReadings:
         return [r for r in self.weather if r.farm_id == farm_id and r.observed_at >= since]
 
     def soil_temperature_since(self, field_id, since, depth_cm):
+        return []
+
+    def irrigation_since(self, field_id, since):
         return []
 
 
@@ -230,3 +233,35 @@ def test_soil_temperature_no_readings_is_a_note():
     )
     assert is_error is False
     assert "No soil temperature readings" in output
+
+
+def test_irrigation_summary_totals_and_events():
+    from agriflow.domain.timeseries import IrrigationEvent
+
+    field_id = uuid4()
+    base = datetime(2026, 12, 1, 6, tzinfo=UTC)
+
+    class FakeIrrigation(FakeReadings):
+        def irrigation_since(self, fid, since):
+            return [
+                IrrigationEvent(field_id=fid, observed_at=base + timedelta(days=d), applied_mm=mm, source="simulated")
+                for d, mm in [(0, 12.0), (3, 15.5)]
+            ]
+
+    fields = FakeFields()
+    fields.get = lambda fid: None  # any field exists
+    service = ReadingService(fields, FakeFarms(), FakeIrrigation([], []), clock=lambda: base + timedelta(days=4))
+    result = service.irrigation_summary(field_id, days=7)
+    assert result["count"] == 2
+    assert result["total_applied_mm"] == 27.5
+    assert result["sources"] == ["simulated"]
+    assert result["last_event"]["applied_mm"] == 15.5
+
+
+def test_irrigation_tool_offered_and_no_events_is_a_note():
+    executor = _executor(_service())
+    names = [d["name"] for d in executor.definitions()]
+    assert "get_irrigation" in names
+    _output, is_error = executor.run("get_irrigation", {"field_id": str(uuid4()), "days": 7})
+    assert is_error  # unknown field is an error, not a silent empty answer
+    assert "get_irrigation" not in [d["name"] for d in _executor(None).definitions()]

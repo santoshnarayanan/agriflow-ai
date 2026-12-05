@@ -45,3 +45,14 @@ class WeatherReading(BaseModel):
     source: str = PydanticField(min_length=1, max_length=50)
 
     _check_time = field_validator("observed_at")(_require_timezone)
+
+
+class IrrigationEvent(BaseModel):
+    """One watering of a field. Irrigation is an event, not a regular reading."""
+
+    field_id: UUID
+    observed_at: datetime
+    applied_mm: float = PydanticField(ge=0, le=200, description="Water applied, in mm of depth")
+    source: str = PydanticField(min_length=1, max_length=50, description="Controller id or 'simulated'")
+
+    _check_time = field_validator("observed_at")(_require_timezone)

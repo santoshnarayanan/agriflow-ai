@@ -12,7 +12,12 @@ import random
 from datetime import datetime, timedelta
 from uuid import UUID
 
-from agriflow.domain.timeseries import SoilMoistureReading, SoilTemperatureReading, WeatherReading
+from agriflow.domain.timeseries import (
+    IrrigationEvent,
+    SoilMoistureReading,
+    SoilTemperatureReading,
+    WeatherReading,
+)
 
 SIMULATED = "simulated"
 DEFAULT_DEPTH_CM = 30
@@ -84,3 +89,22 @@ def simulate_weather(farm_id: UUID, start: datetime, hours: int, seed: int) -> l
             )
         )
     return readings
+
+
+def simulate_irrigation(
+    field_id: UUID, start: datetime, days: int, seed: int
+) -> list[IrrigationEvent]:
+    """Water every third day at 06:00, 12 to 18 mm each time."""
+    rng = random.Random(seed)
+    first = start.replace(hour=6, minute=0, second=0, microsecond=0)
+    events: list[IrrigationEvent] = []
+    for day in range(0, days, 3):
+        events.append(
+            IrrigationEvent(
+                field_id=field_id,
+                observed_at=first + timedelta(days=day),
+                applied_mm=round(rng.uniform(12.0, 18.0), 1),
+                source=SIMULATED,
+            )
+        )
+    return events

@@ -218,12 +218,52 @@
       "simulated"
     ],
     "must_contain_any": [
-      "°",
+      "\u00b0",
       "degrees",
       "celsius"
     ],
     "expect_tools": [
       "get_soil_temperature"
+    ]
+  },
+  {
+    "id": "stats_mean_soil_moisture",
+    "screen": "assistant",
+    "farm": "Green Valley",
+    "question": "What was the average soil moisture on Plot A over the last 7 days? Calculate it from the readings and give the figure to one decimal place.",
+    "must_contain_any": [
+      "%",
+      "percent"
+    ],
+    "expect_tools": [
+      "get_soil_moisture"
+    ]
+  },
+  {
+    "id": "stats_rain_total",
+    "screen": "assistant",
+    "farm": "Green Valley",
+    "question": "How many millimetres of rain fell on the farm in the last 14 days, and on how many of those days was there any rain? Calculate it from the daily figures.",
+    "must_contain_any": [
+      "mm",
+      "millimet"
+    ],
+    "expect_tools": [
+      "get_weather"
+    ]
+  },
+  {
+    "id": "stats_dry_vs_wet_days",
+    "screen": "assistant",
+    "farm": "Green Valley",
+    "question": "Compare soil moisture on Plot A on days with rain against days without rain over the last 14 days. Use the daily figures and give the average moisture for each kind of day.",
+    "must_contain_any": [
+      "%",
+      "percent"
+    ],
+    "expect_tools": [
+      "get_soil_moisture",
+      "get_weather"
     ]
   }
 ]

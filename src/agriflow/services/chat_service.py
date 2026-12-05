@@ -23,7 +23,7 @@ AGRONOMIST_RULES = """You are an agronomist assistant inside AGRIFLOW-AI, a farm
 
 # Only the Chat screen gets this. The Assistant screen can look up soil, forecast and weather data.
 CHAT_LIMITS = (
-    "This chat cannot see soil moisture or soil temperature readings, soil moisture forecasts or weather readings. "
+    "This chat cannot see soil moisture or soil temperature readings, soil moisture forecasts, weather readings or irrigation records. "
     "For a question about those, say so in one sentence and tell the user to ask on the Assistant "
     "screen, which can look them up for the selected farm."
 )

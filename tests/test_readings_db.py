@@ -15,7 +15,11 @@ from agriflow.db.aggregates import (
 )
 from agriflow.domain.farm import Farm
 from agriflow.domain.field import Field
-from agriflow.forecasting.simulate import simulate_soil_moisture, simulate_weather
+from agriflow.forecasting.simulate import (
+    simulate_irrigation,
+    simulate_soil_moisture,
+    simulate_weather,
+)
 from agriflow.repositories.farm_repository import FarmRepository
 from agriflow.repositories.field_repository import FieldRepository
 from agriflow.repositories.reading_repository import ReadingRepository
@@ -101,3 +105,15 @@ def test_daily_aggregate_matches_hourly_readings(session, engine, daily_view):
     assert days[0]["mean_pct"] == pytest.approx(sum(first_day) / len(first_day))
     assert days[0]["min_pct"] == pytest.approx(min(first_day))
     assert days[0]["max_pct"] == pytest.approx(max(first_day))
+
+
+def test_irrigation_insert_is_idempotent_and_queryable(session):
+    _, field = _farm_and_field(session)
+    repo = ReadingRepository(session)
+    events = simulate_irrigation(field.id, START, days=9, seed=1)
+    assert len(events) == 3  # every third day
+    assert repo.add_irrigation(events) == 3
+    assert repo.add_irrigation(events) == 0
+    rows = repo.irrigation_since(field.id, START)
+    assert [e.observed_at for e in rows] == [e.observed_at for e in events]
+    assert all(12.0 <= e.applied_mm <= 18.0 for e in rows)

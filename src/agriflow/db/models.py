@@ -116,6 +116,19 @@ class SoilTemperatureRow(Base):
     source: Mapped[str] = mapped_column(String(50))
 
 
+class IrrigationRow(Base):
+    """One watering event for a field. A TimescaleDB hypertable on observed_at (Phase 10 migration)."""
+
+    __tablename__ = "irrigation_events"
+
+    field_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("fields.id", ondelete="CASCADE"), primary_key=True
+    )
+    observed_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), primary_key=True)
+    applied_mm: Mapped[float] = mapped_column(Float)
+    source: Mapped[str] = mapped_column(String(50))
+
+
 class WeatherRow(Base):
     """One hourly weather reading for a farm. A TimescaleDB hypertable on observed_at."""
 
