@@ -13,7 +13,7 @@ Full vision: `project-knowledge/Project Envison.txt`. Background documents are i
 
 ## Commands
 - Setup: `python -m venv .venv` then `.venv\Scripts\activate` then `pip install -e ".[dev]"`
-- Database: start the Podman container as in `README.md` (PostgreSQL 18 with TimescaleDB and pgvector, port 5433). Enable the `vector` extension in both `agriflow` and `agriflow_test`, and `timescaledb` in `agriflow`. `podman compose` is not installed.
+- Database: start the Podman container as in `README.md` (PostgreSQL 18 with TimescaleDB and pgvector, port 5433). Enable the `vector` extension in both `agriflow` and `agriflow_test`, and `timescaledb` in `agriflow` (the test suite enables `timescaledb` in `agriflow_test` itself). `podman compose` is not installed.
 - Migrations: `python -m alembic upgrade head` (new migration: `python -m alembic revision --autogenerate -m "message"`)
 - Tests (no API calls): `pytest`
 - Lint: `ruff check .`
@@ -24,6 +24,8 @@ Full vision: `project-knowledge/Project Envison.txt`. Background documents are i
 - Evaluation gate (phase 9+): `python -m evals --live --gate` before merging a change. It fails if any case in `evals/baseline.json` no longer passes. Update the baseline only with `--update-baseline`, and commit that file.
 - Evaluation set (phase 9+): `python -m evals --live` (calls Claude, spends credits); one case: `python -m evals --live --case ID`. Without `--live` it does nothing.
 - Knowledge base (phase 8+): upload a PDF at `/knowledge/documents`, then ask at `/knowledge/ask`, both in the `/docs` page
+- Readings (phase 10+): `python scripts/seed_readings.py --days 60` loads simulated readings. `python scripts/import_readings.py --kind soil_moisture --file readings.csv` imports real ones; the whole file is checked before anything is stored. Kinds: soil_moisture, soil_temperature, weather, irrigation.
+- Assistant code execution (phase 10+): on by default. `AGRIFLOW_CODE_EXECUTION=false` turns it off.
 
 ## Claude usage rules (cost and exam discipline)
 1. Default model is `claude-haiku-5-5`. Switch the orchestrator to `claude-sonnet-5-5` only when a task needs stronger reasoning. Opus is not used at runtime.

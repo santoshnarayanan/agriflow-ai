@@ -8,7 +8,7 @@ description: Use when working on farm, field, crop, soil, weather, irrigation, y
 Hierarchy (from `project-knowledge/Project Envison.txt`):
 Farm -> Field -> Crop -> (YieldRecord, DiseaseObservation); Field -> (SoilProfile, WeatherRecord, SensorReading, IrrigationEvent, SatelliteObservation, Recommendation, Alert)
 
-Phase 2 owns Farm, Field, Crop. Time-series tables (weather, sensor, irrigation, yield, disease, satellite) arrive with TimescaleDB later.
+Phase 2 owns Farm, Field, Crop. Phase 10 (TimescaleDB) stores soil moisture, soil temperature, weather and irrigation events. Sensor, yield, disease and satellite tables come later.
 
 Units to use consistently:
 - Area: hectares (ha). Store as numeric; convert acres at the input boundary only.

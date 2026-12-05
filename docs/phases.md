@@ -57,10 +57,10 @@ flowchart TB
 | 4 | API | FastAPI routes for farms, fields, crops | Done | `feature/phase-4-api` |
 | 5 | Chat and minimal UI | Streaming agronomist chat with a first React screen | Done | `feature/phase-5-chat` |
 | 6 | Structured output and tools | Typed recommendations; assistant that looks up farm data | Done | `feature/phase-6-tools` |
-| 7 | Vision and PDFs | Diagnose photos, read soil reports, cite the source | In progress | feature/phase-7-vision-pdf |
+| 7 | Vision and PDFs | Diagnose photos, read soil reports, cite the source | Done | feature/phase-7-vision-pdf |
 | 8 | RAG with citations | Answers grounded in a knowledge base, with sources | Done | feature/phase-8-rag |
 | 9 | Cost, caching and evals | Prompt caching, Batches, token budgets, an evaluation gate | Done (batch charge on the Console to confirm) | feature/phase-9-cost-evals |
-| 10 | Time-series data and forecasting | TimescaleDB, sensor and weather tools, a forecasting baseline | Planned | |
+| 10 | Time-series data and forecasting | TimescaleDB, sensor and weather tools, a forecasting baseline | In progress | feature/phase-10-timeseries |
 | 11 | MCP server | Farm data available to Claude Desktop and other MCP clients | Planned | |
 | 12 | Multi-agent orchestrator | Soil, weather and disease agents under one coordinator | Planned | |
 | 13 | Feedback and adaptive ranking | Learn from accept and reject decisions | Planned | |
