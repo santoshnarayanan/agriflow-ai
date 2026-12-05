@@ -15,6 +15,8 @@ import voyageai
 from agriflow.config import settings
 
 BATCH_SIZE = 32
+# Voyage can refuse a request even when we pace them. Retry once after the pause, then give up.
+RATE_LIMIT_RETRIES = 2
 
 _last_request_at: float | None = None
 
@@ -27,6 +29,20 @@ def _respect_rate_limit() -> None:
         if wait > 0:
             time.sleep(wait)
     _last_request_at = time.monotonic()
+
+
+def _embed_with_retry(texts: list[str], input_type: str) -> list[list[float]]:
+    """Call Voyage, and when it reports a rate limit, wait one interval and try again."""
+    for attempt in range(RATE_LIMIT_RETRIES + 1):
+        _respect_rate_limit()
+        try:
+            result = _client().embed(texts, model=settings.embedding_model, input_type=input_type)
+            return result.embeddings
+        except voyageai.error.RateLimitError:
+            if attempt == RATE_LIMIT_RETRIES:
+                raise
+            time.sleep(settings.voyage_min_interval_seconds)
+    raise RuntimeError("unreachable")
 
 
 @lru_cache
@@ -51,9 +67,7 @@ def embed_documents(texts: list[str]) -> list[list[float]]:
     vectors: list[list[float]] = []
     for start in range(0, len(texts), BATCH_SIZE):
         batch = texts[start : start + BATCH_SIZE]
-        _respect_rate_limit()
-        result = _client().embed(batch, model=settings.embedding_model, input_type="document")
-        vectors.extend(result.embeddings)
+        vectors.extend(_embed_with_retry(batch, "document"))
     return vectors
 
 
@@ -61,6 +75,4 @@ def embed_query(text: str) -> list[float]:
     """Embed a question. Queries use a different input type from documents."""
     if settings.mock_claude:
         return _mock_vector(text)
-    _respect_rate_limit()
-    result = _client().embed([text], model=settings.embedding_model, input_type="query")
-    return result.embeddings[0]
+    return _embed_with_retry([text], "query")[0]

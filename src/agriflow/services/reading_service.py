@@ -9,7 +9,7 @@ from statistics import fmean
 from uuid import UUID
 
 from agriflow.domain.timeseries import SoilMoistureReading, WeatherReading
-from agriflow.forecasting.baseline import Backtest, Observation, backtest
+from agriflow.forecasting.baseline import Backtest, Observation, backtest, forecast
 from agriflow.forecasting.simulate import DEFAULT_DEPTH_CM
 from agriflow.repositories.reading_repository import ReadingRepository
 from agriflow.services.errors import BusinessRuleError
@@ -17,6 +17,7 @@ from agriflow.services.farm_service import FarmService
 from agriflow.services.field_service import FieldService
 
 MAX_DAYS = 30
+MAX_FORECAST_HOURS = 72
 # The backtest needs about two months of hourly soil readings.
 BACKTEST_HISTORY_DAYS = 60
 
@@ -90,6 +91,42 @@ class ReadingService:
             "max_temp_c": round(max(r.temp_c for r in rows), 1),
             "mean_humidity_pct": round(fmean(r.humidity_pct for r in rows), 1),
             "daily_rain_mm": _daily(rows, lambda r: r.rain_mm, sum),
+        }
+
+    def soil_moisture_forecast(self, field_id: UUID, hours: int = 24) -> dict:
+        """Forecast the next `hours` of soil moisture, with the backtest that says how far to trust it."""
+        if not 1 <= hours <= MAX_FORECAST_HOURS:
+            raise BusinessRuleError(f"hours must be between 1 and {MAX_FORECAST_HOURS}")
+        self._fields.get(field_id)
+        rows = self._readings.soil_since(
+            field_id, self._clock() - timedelta(days=BACKTEST_HISTORY_DAYS), DEFAULT_DEPTH_CM
+        )
+        base = {"field_id": str(field_id), "depth_cm": DEFAULT_DEPTH_CM, "hours": hours}
+        if not rows:
+            return {**base, "note": "No soil moisture readings to forecast from."}
+        series = [Observation(at=r.observed_at, value=r.moisture_pct) for r in rows]
+        try:
+            predicted = forecast(series, hours)
+            result = backtest(series, holdout_hours=168)
+        except ValueError as exc:
+            return {**base, "note": f"Not enough history to forecast reliably: {exc}"}
+        return {
+            **base,
+            "model": "seasonal profile anchored on the latest reading, with damped drift",
+            "sources": sorted({r.source for r in rows}),
+            "last_observed_at": series[-1].at.isoformat(),
+            "forecast": [
+                {"at": p.at.isoformat(), "moisture_pct": round(p.value, 1)} for p in predicted
+            ],
+            "reliability_check_7_days": {
+                "naive_mae_pct": round(result.naive_mae, 2),
+                "model_mae_pct": round(result.seasonal_mae, 2),
+                "model_beats_naive": result.beats_naive,
+                "note": (
+                    "Measured on the last 7 days of stored readings. Forecasts can be wrong "
+                    "after rain; treat them as an estimate."
+                ),
+            },
         }
 
     def soil_moisture_backtest(self, field_id: UUID, holdout_hours: int = 168) -> Backtest:

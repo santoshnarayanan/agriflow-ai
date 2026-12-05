@@ -136,3 +136,58 @@ def test_readings_must_carry_a_timezone():
             moisture_pct=30.0,
             source="simulated",
         )
+
+
+def _long_service(days: int = 60) -> ReadingService:
+    start = NOW - timedelta(days=days)
+    soil = simulate_soil_moisture(FIELD, start, 24 * days, seed=5)
+    weather = simulate_weather(FARM, start, 24 * days, seed=5)
+    return ReadingService(FakeFields(), FakeFarms(), FakeReadings(soil, weather), clock=lambda: NOW)
+
+
+def test_forecast_tool_returns_hourly_forecast_and_reliability_check():
+    import json
+
+    output, is_error = _executor(_long_service()).run(
+        "get_soil_moisture_forecast", {"field_id": str(FIELD), "hours": 12}
+    )
+    assert is_error is False
+    data = json.loads(output)
+    assert len(data["forecast"]) == 12
+    assert data["sources"] == ["simulated"]
+    check = data["reliability_check_7_days"]
+    assert {"naive_mae_pct", "model_mae_pct", "model_beats_naive"} <= set(check)
+
+
+def test_forecast_tool_offered_only_with_reading_service():
+    assert "get_soil_moisture_forecast" in {d["name"] for d in _executor(_service()).definitions()}
+    assert "get_soil_moisture_forecast" not in {d["name"] for d in _executor(None).definitions()}
+
+
+def test_forecast_without_history_is_a_note_not_an_error():
+    output, is_error = _executor(_long_service()).run(
+        "get_soil_moisture_forecast", {"field_id": str(FIELD), "hours": 6}
+    )
+    assert is_error is False
+    empty = _service(soil=[])
+    output, is_error = _executor(empty).run(
+        "get_soil_moisture_forecast", {"field_id": str(FIELD), "hours": 6}
+    )
+    assert is_error is False
+    assert "No soil moisture readings to forecast from" in output
+
+
+def test_forecast_with_short_history_says_so():
+    output, is_error = _executor(_service()).run(
+        "get_soil_moisture_forecast", {"field_id": str(FIELD), "hours": 6}
+    )
+    assert is_error is False
+    assert "Not enough history" in output
+
+
+@pytest.mark.parametrize("hours", [0, 73])
+def test_forecast_hours_out_of_range_are_rejected(hours):
+    _, is_error = _executor(_long_service()).run(
+        "get_soil_moisture_forecast", {"field_id": str(FIELD), "hours": hours}
+    )
+    assert is_error is True

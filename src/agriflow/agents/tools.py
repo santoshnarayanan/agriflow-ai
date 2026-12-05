@@ -19,7 +19,7 @@ from agriflow.services.errors import BusinessRuleError, NotFoundError
 from agriflow.services.farm_service import FarmService
 from agriflow.services.field_service import FieldService
 from agriflow.services.knowledge_service import KnowledgeService
-from agriflow.services.reading_service import MAX_DAYS, ReadingService
+from agriflow.services.reading_service import MAX_DAYS, MAX_FORECAST_HOURS, ReadingService
 
 MAX_ITEMS_PER_CALL = 20
 MAX_PASSAGE_CHARS = 600
@@ -103,6 +103,26 @@ TOOL_DEFINITIONS: list[dict[str, Any]] = [
         ),
     },
     {
+        "name": "get_soil_moisture_forecast",
+        "description": (
+            "Forecast soil moisture for a field for the next hours, from the stored readings. "
+            "The result includes a reliability check: the error of the forecast and of a naive "
+            "'same as now' forecast over the last 7 days. Explain the forecast as an estimate, "
+            "say how reliable it was, and say when it is simulated (see each result's sources). "
+            "Use get_soil_moisture for what has already been measured."
+        ),
+        "strict": True,
+        "input_schema": _strict_object(
+            {
+                "field_id": {"type": "string", "description": "The field's UUID."},
+                "hours": {
+                    "type": "integer",
+                    "description": f"How many hours ahead to forecast, from 1 to {MAX_FORECAST_HOURS}.",
+                },
+            }
+        ),
+    },
+    {
         "name": "search_knowledge",
         "description": (
             "Search the agronomy knowledge base of uploaded documents for passages that answer a "
@@ -143,6 +163,12 @@ class _FieldDays(BaseModel):
     days: int = Field(default=7, ge=1, le=MAX_DAYS)
 
 
+class _FieldHours(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    field_id: UUID
+    hours: int = Field(default=24, ge=1, le=MAX_FORECAST_HOURS)
+
+
 class _FarmDays(BaseModel):
     model_config = ConfigDict(extra="forbid")
     farm_id: UUID
@@ -176,6 +202,7 @@ class ToolExecutor:
             "search_knowledge": (_Question, self._search_knowledge),
             "get_soil_moisture": (_FieldDays, self._get_soil_moisture),
             "get_weather": (_FarmDays, self._get_weather),
+            "get_soil_moisture_forecast": (_FieldHours, self._get_soil_moisture_forecast),
         }
 
     def definitions(self) -> list[dict[str, Any]]:
@@ -188,7 +215,7 @@ class ToolExecutor:
         if self._knowledge is None or not self._knowledge.has_documents():
             unavailable.add("search_knowledge")
         if self._readings is None:
-            unavailable |= {"get_soil_moisture", "get_weather"}
+            unavailable |= {"get_soil_moisture", "get_weather", "get_soil_moisture_forecast"}
         return [d for d in TOOL_DEFINITIONS if d["name"] not in unavailable]
 
     def run(self, name: str, raw_input: dict[str, Any]) -> tuple[str, bool]:
@@ -225,6 +252,11 @@ class ToolExecutor:
         if self._readings is None:
             raise BusinessRuleError("Soil moisture readings are not available right now.")
         return self._readings.soil_moisture_summary(args.field_id, args.days)
+
+    def _get_soil_moisture_forecast(self, args: _FieldHours) -> dict:
+        if self._readings is None:
+            raise BusinessRuleError("Soil moisture forecasts are not available right now.")
+        return self._readings.soil_moisture_forecast(args.field_id, args.hours)
 
     def _get_weather(self, args: _FarmDays) -> dict:
         if self._readings is None:
