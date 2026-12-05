@@ -473,7 +473,7 @@ Built:
 
 Open:
 - The forecast does not yet meet the done-when test. The seasonal model is anchored on the latest reading and adds a damped drift (0.9 per hour, from the median daily change over 14 days). Results over 200 simulated seeds with a 7-day holdout: tuning seeds 0 to 199 beat persistence on 136 seeds at 24 hours (median +13.3%) and 138 at 168 hours (median +3.3%). Fresh seeds 200 to 399, not used for tuning, give 124 at 24 hours (median +9.8%) and 146 at 168 hours (median +5.2%). Undamped drift was unstable at 168 hours (69 seeds), so the damping is required. The original every-seed test was replaced by the revised 24-hour test above.
-- Continuous aggregate (daily soil moisture) is not written yet.
+- Continuous aggregate `soil_moisture_daily` (migration `5b9d0c2a7f41`, SQL in `agriflow.db.aggregates`): daily mean, min, max and count per field and depth, refreshed hourly over the last 30 days by a TimescaleDB policy. Read by `ReadingRepository.soil_daily_since`; not yet used by the agents or the service.
 - No real sensor or weather feed. Replacing the simulator needs an import path.
 - The code-execution server tool for statistics is not used.
 

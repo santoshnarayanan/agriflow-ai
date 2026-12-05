@@ -3,10 +3,11 @@
 from datetime import datetime
 from uuid import UUID
 
-from sqlalchemy import select
+from sqlalchemy import select, text
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session
 
+from agriflow.db.aggregates import SOIL_MOISTURE_DAILY
 from agriflow.db.models import SoilMoistureRow, SoilTemperatureRow, WeatherRow
 from agriflow.domain.timeseries import SoilMoistureReading, SoilTemperatureReading, WeatherReading
 
@@ -99,6 +100,18 @@ class ReadingRepository:
             )
             for r in self._session.scalars(stmt).all()
         ]
+
+    def soil_daily_since(self, field_id: UUID, since: datetime, depth_cm: int) -> list[dict]:
+        """Daily mean, min and max from the soil_moisture_daily continuous aggregate."""
+        stmt = text(
+            f"SELECT day, mean_pct, min_pct, max_pct, readings FROM {SOIL_MOISTURE_DAILY} "
+            "WHERE field_id = :field_id AND depth_cm = :depth_cm AND day >= :since "
+            "ORDER BY day"
+        )
+        rows = self._session.execute(
+            stmt, {"field_id": field_id, "depth_cm": depth_cm, "since": since}
+        ).mappings()
+        return [dict(r) for r in rows]
 
     def weather_since(self, farm_id: UUID, since: datetime) -> list[WeatherReading]:
         stmt = (
