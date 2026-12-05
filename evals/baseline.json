@@ -6,6 +6,8 @@
     "assistant_fertilizer_cited",
     "assistant_general_labelled",
     "assistant_hectares",
+    "assistant_soil_moisture_simulated",
+    "assistant_soil_temperature_simulated",
     "chat_farm_crop",
     "chat_general_ph",
     "kb_refuses_rainfall",
