@@ -59,7 +59,7 @@ flowchart TB
 | 6 | Structured output and tools | Typed recommendations; assistant that looks up farm data | Done | `feature/phase-6-tools` |
 | 7 | Vision and PDFs | Diagnose photos, read soil reports, cite the source | Done | feature/phase-7-vision-pdf |
 | 8 | RAG with citations | Answers grounded in a knowledge base, with sources | Done | feature/phase-8-rag |
-| 9 | Cost, caching and evals | Prompt caching, Batches, token budgets, an evaluation gate | Done (batch charge on the Console to confirm) | feature/phase-9-cost-evals |
+| 9 | Cost, caching and evals | Prompt caching, Batches, token budgets, an evaluation gate | Done (batch charge confirmed on the Console, 29 November 2026) | feature/phase-9-cost-evals |
 | 10 | Time-series data and forecasting | TimescaleDB, sensor and weather tools, a forecasting baseline | In progress | feature/phase-10-timeseries |
 | 11 | MCP server | Farm data available to Claude Desktop and other MCP clients | Planned | |
 | 12 | Multi-agent orchestrator | Soil, weather and disease agents under one coordinator | Planned | |
@@ -427,7 +427,7 @@ About a third less, with no change in results.
 - **Photo preparation.** Photos whose longest side is over 1,024 pixels are shrunk before sending. A 3,000 by 2,000 test photo fell from 4,733 input tokens to 954, measured with the live token-count call, an 80% reduction. Pillow is now a declared dependency.
 - **Nightly batch of field recommendations.** `python -m agriflow.batch submit` sends one batch request per field at the batch price, and `collect` saves each result after it ends. Each result is checked against the same recommendation format as the live call. Results are stored in `batch_runs/`, which is git-ignored.
 - **Gate baseline extended.** The baseline now holds the 15 cases that pass, including the labelling case.
-- **Batch verified live.** A one-field batch was submitted, ended, and saved a valid recommendation. The cost log applies the batch discount (half price), so the estimate matches the batch rate. Confirm the batch charge on the Console Usage page.
+- **Batch verified live.** A one-field batch was submitted, ended, and saved a valid recommendation. The cost log applies the batch discount (half price), so the estimate matches the batch rate. The batch charge is confirmed: the Console cost export for 29 November 2026 has batch rows totalling $0.00016.
 
 **Found and fixed during live testing**
 - The first batch request failed: the batch API needs the output schema to be closed (`additionalProperties` set to false). The fix is in place, and a test now checks it.
