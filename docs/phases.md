@@ -43,8 +43,8 @@ flowchart TB
     class p1,p2,p3,p4,p5,p6 done
     class p7 done
     class p8 done
-    class p9 done
-    class p10,p11,p12,p13,p14,p15,p16,p17,p18,p19,p20,p21,p22 planned
+    class p9,p10 done
+    class p11,p12,p13,p14,p15,p16,p17,p18,p19,p20,p21,p22 planned
 ```
 
 ## 2. Summary
@@ -60,7 +60,7 @@ flowchart TB
 | 7 | Vision and PDFs | Diagnose photos, read soil reports, cite the source | Done | feature/phase-7-vision-pdf |
 | 8 | RAG with citations | Answers grounded in a knowledge base, with sources | Done | feature/phase-8-rag |
 | 9 | Cost, caching and evals | Prompt caching, Batches, token budgets, an evaluation gate | Done (batch charge confirmed on the Console, 29 November 2026) | feature/phase-9-cost-evals |
-| 10 | Time-series data and forecasting | TimescaleDB, sensor and weather tools, a forecasting baseline | In progress | feature/phase-10-timeseries |
+| 10 | Time-series data and forecasting | TimescaleDB, sensor and weather tools, a forecasting baseline | Done (simulated data) | feature/phase-10-timeseries |
 | 11 | MCP server | Farm data available to Claude Desktop and other MCP clients | Planned | |
 | 12 | Multi-agent orchestrator | Soil, weather and disease agents under one coordinator | Planned | |
 | 13 | Feedback and adaptive ranking | Learn from accept and reject decisions | Planned | |
@@ -459,7 +459,7 @@ About a third less, with no change in results.
 
 **Revised done-when (decided 5 December 2026):** the 7-day backtest uses stored readings, and at a 24-hour horizon the seasonal model beats persistence on at least 60% of fresh simulated seeds (200 to 399). The original criterion, beating persistence on every seed, was not met. The 60% threshold was set after seeing those results, and the user chose the change. Real per-field readings should replace the simulated ones when sensors exist.
 
-**Status (5 December 2026): in progress.**
+**Status (6 December 2026): done, with the caveats below.** All readings are simulated, and the 168-hour forecast test is not met. Real sensor data should replace the simulated readings before the forecast is relied on. The open items are carried forward and listed under "Carried forward".
 
 Built:
 - Migration `3e8b1d6f0a24`: `soil_moisture_readings` and `weather_readings` as TimescaleDB hypertables (7-day chunks), compression after 7 days, retention of 2 years.
@@ -476,10 +476,10 @@ Open:
 - Continuous aggregate `soil_moisture_daily` (migration `5b9d0c2a7f41`, SQL in `agriflow.db.aggregates`): daily mean, min, max and count per field and depth, refreshed hourly over the last 30 days by a TimescaleDB policy. Read by `ReadingRepository.soil_daily_since`; not yet used by the agents or the service.
 - Irrigation events: migration `7d2a9e4c1b58` (`irrigation_events` hypertable, same compression and retention), `IrrigationEvent`, `ReadingService.irrigation_summary`, the `get_irrigation` tool, and seeded simulated waterings every third day.
 - Import path for real readings: `scripts/import_readings.py` reads a CSV (`--kind` soil_moisture, soil_temperature, weather or irrigation). It checks every row first and stores nothing if any row is wrong. Rows labelled `simulated` are refused, and unknown field or farm ids are refused. The parser is tested; the script has not been run on a real file yet.
-- Code execution server tool (`code_execution_20260521`, no beta header): added to the Assistant's tools only when `AGRIFLOW_CODE_EXECUTION=true`. Off by default. `pause_turn` is handled. Not yet measured: turn it on and run the evaluation set before using it.
+- Code execution server tool (`code_execution_20260521`, no beta header): added to the Assistant's tools only when `AGRIFLOW_CODE_EXECUTION=true`. On by default (`AGRIFLOW_CODE_EXECUTION=false` turns it off). `pause_turn` is handled. The evaluation gate passed 21 of 21 cases with it on.
 - Pytest runs from the project root (`pythonpath = ["src", "."]`), so `tests/test_evals.py` and `tests/test_gate.py` now collect with plain `pytest`.
 
-Still open:
+Carried forward (not blocking completion):
 - Voyage AI payment method, to remove the 3 requests-per-minute limit (a decision for the owner of the key).
 - The original Green Valley wheat document is unknown; the loaded text is synthetic.
 - The forecast does not reliably beat persistence at 168 hours (138 of 200 on tuning seeds, 146 of 200 on fresh seeds). The 24-hour test is met (124 of 200 fresh seeds, 62%).

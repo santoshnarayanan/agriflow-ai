@@ -64,7 +64,7 @@ Use `127.0.0.1`, not `localhost`. On Windows, `localhost` adds about ten seconds
 7. Vision and PDFs (done)
 8. RAG with citations (done)
 9. Cost, caching, Batches and evals (done; batch charge confirmed on the Console cost export, 29 November 2026: $0.00016)
-10. Time-series data (TimescaleDB) and forecasting (in progress; branch `feature/phase-10-timeseries`)
+10. Time-series data (TimescaleDB) and forecasting (done 6 December 2026, with simulated data; branch `feature/phase-10-timeseries`)
 11. MCP server
 12. Multi-agent orchestrator
 13. Feedback and adaptive ranking
