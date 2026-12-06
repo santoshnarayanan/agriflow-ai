@@ -57,10 +57,10 @@ flowchart TB
 | 4 | API | FastAPI routes for farms, fields, crops | Done | `feature/phase-4-api` |
 | 5 | Chat and minimal UI | Streaming agronomist chat with a first React screen | Done | `feature/phase-5-chat` |
 | 6 | Structured output and tools | Typed recommendations; assistant that looks up farm data | Done | `feature/phase-6-tools` |
-| 7 | Vision and PDFs | Diagnose photos, read soil reports, cite the source | In progress | feature/phase-7-vision-pdf |
+| 7 | Vision and PDFs | Diagnose photos, read soil reports, cite the source | Done | feature/phase-7-vision-pdf |
 | 8 | RAG with citations | Answers grounded in a knowledge base, with sources | Done | feature/phase-8-rag |
-| 9 | Cost, caching and evals | Prompt caching, Batches, token budgets, an evaluation gate | Done (batch charge on the Console to confirm) | feature/phase-9-cost-evals |
-| 10 | Time-series data and forecasting | TimescaleDB, sensor and weather tools, a forecasting baseline | Planned | |
+| 9 | Cost, caching and evals | Prompt caching, Batches, token budgets, an evaluation gate | Done (batch charge confirmed on the Console, 29 November 2026) | feature/phase-9-cost-evals |
+| 10 | Time-series data and forecasting | TimescaleDB, sensor and weather tools, a forecasting baseline | In progress | feature/phase-10-timeseries |
 | 11 | MCP server | Farm data available to Claude Desktop and other MCP clients | Planned | |
 | 12 | Multi-agent orchestrator | Soil, weather and disease agents under one coordinator | Planned | |
 | 13 | Feedback and adaptive ranking | Learn from accept and reject decisions | Planned | |
@@ -427,7 +427,7 @@ About a third less, with no change in results.
 - **Photo preparation.** Photos whose longest side is over 1,024 pixels are shrunk before sending. A 3,000 by 2,000 test photo fell from 4,733 input tokens to 954, measured with the live token-count call, an 80% reduction. Pillow is now a declared dependency.
 - **Nightly batch of field recommendations.** `python -m agriflow.batch submit` sends one batch request per field at the batch price, and `collect` saves each result after it ends. Each result is checked against the same recommendation format as the live call. Results are stored in `batch_runs/`, which is git-ignored.
 - **Gate baseline extended.** The baseline now holds the 15 cases that pass, including the labelling case.
-- **Batch verified live.** A one-field batch was submitted, ended, and saved a valid recommendation. The cost log applies the batch discount (half price), so the estimate matches the batch rate. Confirm the batch charge on the Console Usage page.
+- **Batch verified live.** A one-field batch was submitted, ended, and saved a valid recommendation. The cost log applies the batch discount (half price), so the estimate matches the batch rate. The batch charge is confirmed: the Console cost export for 29 November 2026 has batch rows totalling $0.00016.
 
 **Found and fixed during live testing**
 - The first batch request failed: the batch API needs the output schema to be closed (`additionalProperties` set to false). The fix is in place, and a test now checks it.
@@ -456,6 +456,35 @@ About a third less, with no change in results.
 - Separation of ML predictions from LLM explanations
 
 **Done when:** a question about soil moisture uses real readings from the last 7 days, and the forecast beats a naive baseline on held-out data.
+
+**Revised done-when (decided 5 December 2026):** the 7-day backtest uses stored readings, and at a 24-hour horizon the seasonal model beats persistence on at least 60% of fresh simulated seeds (200 to 399). The original criterion, beating persistence on every seed, was not met. The 60% threshold was set after seeing those results, and the user chose the change. Real per-field readings should replace the simulated ones when sensors exist.
+
+**Status (5 December 2026): in progress.**
+
+Built:
+- Migration `3e8b1d6f0a24`: `soil_moisture_readings` and `weather_readings` as TimescaleDB hypertables (7-day chunks), compression after 7 days, retention of 2 years.
+- Migration `c4a7e2f19b30`: `soil_temperature_readings` as a TimescaleDB hypertable, with the same compression and retention. Tool `get_soil_temperature`, with the simulated source labelled.
+- Repository and service: `ReadingRepository` (idempotent inserts), `ReadingService` (summaries, soil backtest).
+- Tools `get_soil_moisture`, `get_soil_temperature`, `get_soil_moisture_forecast` and `get_weather`. Each result carries its `source`; `simulated` must be said in the answer.
+- Forecast baseline in `agriflow.forecasting`: a seasonal model (last 24 hours' level plus learnt hour-of-day shape) against persistence, scored on a held-out 7 days. Pure Python, no Claude.
+- Seed script `scripts/seed_readings.py` with a deterministic simulator. No real sensors exist yet.
+- Tests: 20 forecast and tool tests pass without a database.
+- Database running: Podman 6.2.1 on this Mac, TimescaleDB 2.32.2 with pgvector 0.8.7 (`timescale/timescaledb-ha:pg18`). Migrations apply and roll back. Hypertables and the compression and retention jobs are in place. All 158 tests pass, including the database tests.
+
+Open:
+- The forecast does not yet meet the done-when test. The seasonal model is anchored on the latest reading and adds a damped drift (0.9 per hour, from the median daily change over 14 days). Results over 200 simulated seeds with a 7-day holdout: tuning seeds 0 to 199 beat persistence on 136 seeds at 24 hours (median +13.3%) and 138 at 168 hours (median +3.3%). Fresh seeds 200 to 399, not used for tuning, give 124 at 24 hours (median +9.8%) and 146 at 168 hours (median +5.2%). Undamped drift was unstable at 168 hours (69 seeds), so the damping is required. The original every-seed test was replaced by the revised 24-hour test above.
+- Continuous aggregate `soil_moisture_daily` (migration `5b9d0c2a7f41`, SQL in `agriflow.db.aggregates`): daily mean, min, max and count per field and depth, refreshed hourly over the last 30 days by a TimescaleDB policy. Read by `ReadingRepository.soil_daily_since`; not yet used by the agents or the service.
+- Irrigation events: migration `7d2a9e4c1b58` (`irrigation_events` hypertable, same compression and retention), `IrrigationEvent`, `ReadingService.irrigation_summary`, the `get_irrigation` tool, and seeded simulated waterings every third day.
+- Import path for real readings: `scripts/import_readings.py` reads a CSV (`--kind` soil_moisture, soil_temperature, weather or irrigation). It checks every row first and stores nothing if any row is wrong. Rows labelled `simulated` are refused, and unknown field or farm ids are refused. The parser is tested; the script has not been run on a real file yet.
+- Code execution server tool (`code_execution_20260521`, no beta header): added to the Assistant's tools only when `AGRIFLOW_CODE_EXECUTION=true`. Off by default. `pause_turn` is handled. Not yet measured: turn it on and run the evaluation set before using it.
+- Pytest runs from the project root (`pythonpath = ["src", "."]`), so `tests/test_evals.py` and `tests/test_gate.py` now collect with plain `pytest`.
+
+Still open:
+- Voyage AI payment method, to remove the 3 requests-per-minute limit (a decision for the owner of the key).
+- The original Green Valley wheat document is unknown; the loaded text is synthetic.
+- The forecast does not reliably beat persistence at 168 hours (138 of 200 on tuning seeds, 146 of 200 on fresh seeds). The 24-hour test is met (124 of 200 fresh seeds, 62%).
+- The daily aggregate is not used by the agents or the service yet.
+- Irrigation and weather are not used by the forecast.
 
 ---
 

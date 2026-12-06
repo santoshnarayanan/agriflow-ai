@@ -30,6 +30,22 @@ def engine() -> Engine:
         pytest.skip(f"Podman PostgreSQL not reachable at {TEST_DATABASE_URL}: {exc}")
     Base.metadata.drop_all(eng)
     Base.metadata.create_all(eng)
+    # Match the migrations: the reading tables are TimescaleDB hypertables, so continuous
+    # aggregates can be built on them in tests too.
+    with eng.begin() as conn:
+        conn.execute(text("CREATE EXTENSION IF NOT EXISTS timescaledb"))
+        for table in (
+            "soil_moisture_readings",
+            "soil_temperature_readings",
+            "weather_readings",
+            "irrigation_events",
+        ):
+            conn.execute(
+                text(
+                    f"SELECT create_hypertable('{table}', 'observed_at', "
+                    "chunk_time_interval => INTERVAL '7 days', if_not_exists => TRUE)"
+                )
+            )
     yield eng
     Base.metadata.drop_all(eng)
     eng.dispose()
@@ -44,7 +60,7 @@ def session(engine: Engine) -> Session:
     finally:
         db.rollback()
         # Clean all rows so each test starts empty
-        db.execute(text("TRUNCATE crops, fields, farms, knowledge_chunks CASCADE"))
+        db.execute(text("TRUNCATE crops, fields, farms, knowledge_chunks, soil_moisture_readings, soil_temperature_readings, weather_readings, irrigation_events CASCADE"))
         db.commit()
         db.close()
 

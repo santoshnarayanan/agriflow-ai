@@ -12,12 +12,14 @@ from agriflow.repositories.crop_repository import CropRepository
 from agriflow.repositories.farm_repository import FarmRepository
 from agriflow.repositories.field_repository import FieldRepository
 from agriflow.repositories.knowledge_repository import KnowledgeRepository
+from agriflow.repositories.reading_repository import ReadingRepository
 from agriflow.services.chat_service import ChatService
 from agriflow.services.crop_service import CropService
 from agriflow.services.diagnosis_service import DiagnosisService
 from agriflow.services.farm_service import FarmService
 from agriflow.services.field_service import FieldService
 from agriflow.services.knowledge_service import KnowledgeService
+from agriflow.services.reading_service import ReadingService
 from agriflow.services.recommendation_service import RecommendationService
 
 
@@ -49,13 +51,22 @@ def knowledge_service(session: Annotated[Session, Depends(db_session)]) -> Knowl
     return KnowledgeService(KnowledgeRepository(session))
 
 
+def reading_service(
+    session: Annotated[Session, Depends(db_session)],
+    fields: Annotated[FieldService, Depends(field_service)],
+    farms: Annotated[FarmService, Depends(farm_service)],
+) -> ReadingService:
+    return ReadingService(fields, farms, ReadingRepository(session))
+
+
 def tool_executor(
     farms: Annotated[FarmService, Depends(farm_service)],
     fields: Annotated[FieldService, Depends(field_service)],
     crops: Annotated[CropService, Depends(crop_service)],
     knowledge: Annotated[KnowledgeService, Depends(knowledge_service)],
+    readings: Annotated[ReadingService, Depends(reading_service)],
 ) -> ToolExecutor:
-    return ToolExecutor(farms, fields, crops, knowledge)
+    return ToolExecutor(farms, fields, crops, knowledge, readings)
 
 
 def recommendation_service(

@@ -365,3 +365,49 @@ def test_search_tool_is_offered_when_documents_exist(services):
 def test_search_tool_is_left_out_without_a_knowledge_service(services):
     executor = ToolExecutor(*services)
     assert "search_knowledge" not in [t["name"] for t in executor.definitions()]
+
+
+# --- Code execution server tool (Phase 10) -------------------------------
+
+def _server_tool_use(name: str):
+    return SimpleNamespace(type="server_tool_use", name=name, id="srv_1", input={})
+
+
+def test_code_execution_is_offered_only_when_enabled(services, monkeypatch):
+    seen = []
+
+    def scripted(system, messages, tools=None, model=None):
+        seen.append(tools)
+        return _reply("end_turn", _text("ok"))
+
+    monkeypatch.setattr(farm_agent_module, "create_message", scripted)
+    monkeypatch.setattr(settings, "code_execution_enabled", False)
+    FarmAgent(ToolExecutor(*services)).answer("mean soil moisture?")
+    assert all(t.get("type") != "code_execution_20260521" for t in seen[-1])
+
+    monkeypatch.setattr(settings, "code_execution_enabled", True)
+    FarmAgent(ToolExecutor(*services)).answer("mean soil moisture?")
+    assert {"type": "code_execution_20260521", "name": "code_execution"} in seen[-1]
+
+
+def test_pause_turn_continues_and_records_the_server_tool(services, monkeypatch):
+    monkeypatch.setattr(settings, "max_tool_rounds", 5)
+    monkeypatch.setattr(settings, "code_execution_enabled", True)
+    replies = iter(
+        [
+            _reply("pause_turn", _server_tool_use("code_execution")),
+            _reply("end_turn", _text("The mean is 24.1%.")),
+        ]
+    )
+    sent = []
+
+    def scripted(system, messages, tools=None, model=None):
+        sent.append(list(messages))
+        return next(replies)
+
+    monkeypatch.setattr(farm_agent_module, "create_message", scripted)
+    answer = FarmAgent(ToolExecutor(*services)).answer("mean soil moisture?")
+    assert answer.text == "The mean is 24.1%."
+    assert answer.tools_used == ["code_execution"]
+    # The paused turn is sent back unchanged, so Claude can continue it.
+    assert sent[1][-1]["role"] == "assistant"

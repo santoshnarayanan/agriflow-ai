@@ -21,6 +21,13 @@ AGRONOMIST_RULES = """You are an agronomist assistant inside AGRIFLOW-AI, a farm
 - Keep answers short: under 200 words unless the user asks for detail.
 - For serious crop or safety decisions, recommend confirming with a local extension officer or agronomist."""
 
+# Only the Chat screen gets this. The Assistant screen can look up soil, forecast and weather data.
+CHAT_LIMITS = (
+    "This chat cannot see soil moisture or soil temperature readings, soil moisture forecasts, weather readings or irrigation records. "
+    "For a question about those, say so in one sentence and tell the user to ask on the Assistant "
+    "screen, which can look them up for the selected farm."
+)
+
 
 class ChatService:
     def __init__(
@@ -37,7 +44,7 @@ class ChatService:
         if not messages or messages[-1]["role"] != "user":
             raise BusinessRuleError("The last message must be from the user")
 
-        system = AGRONOMIST_RULES
+        system = AGRONOMIST_RULES + "\n" + CHAT_LIMITS
         if farm_id is not None:
             system += "\n\n" + self._farm_context(farm_id)
 

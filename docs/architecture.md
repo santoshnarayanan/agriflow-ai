@@ -1,6 +1,6 @@
 # AGRIFLOW-AI Architecture
 
-> Living document. Updated at the end of every phase. Last updated: **Phase 9 (in progress)**.
+> Living document. Updated at the end of every phase. Last updated: **Phase 10 (in progress)**.
 > Legend: green = built, grey dashed = planned.
 
 ## 1. What the system does
@@ -10,6 +10,7 @@ AGRIFLOW-AI helps farmers and agronomists manage farms, fields and crops. Later 
 ## 2. Big picture
 
 ```mermaid
+%%{init: {'theme': 'default', 'flowchart': {'useMaxWidth': false, 'htmlLabels': true}, 'sequence': {'useMaxWidth': false}, 'er': {'useMaxWidth': false}, 'themeVariables': {'fontSize': '16px'}}}%%
 flowchart LR
     user([Farmer / Agronomist]) --> ui[React UI]
     ui -->|HTTPS JSON| api[FastAPI backend]
@@ -45,6 +46,7 @@ Built so far: the database, the domain, the repositories, the services, the API,
 ## 4. Data model (built in Phase 2)
 
 ```mermaid
+%%{init: {'theme': 'default', 'flowchart': {'useMaxWidth': false, 'htmlLabels': true}, 'sequence': {'useMaxWidth': false}, 'er': {'useMaxWidth': false}, 'themeVariables': {'fontSize': '16px'}}}%%
 erDiagram
     FARM ||--o{ FIELD : has
     FIELD ||--o{ CROP : grows
@@ -79,6 +81,7 @@ Later tables (weather, soil readings, irrigation, yield, disease, alerts) attach
 ## 5. Where things run (your laptop)
 
 ```mermaid
+%%{init: {'theme': 'default', 'flowchart': {'useMaxWidth': false, 'htmlLabels': true}, 'sequence': {'useMaxWidth': false}, 'er': {'useMaxWidth': false}, 'themeVariables': {'fontSize': '16px'}}}%%
 flowchart TB
     subgraph laptop[Windows laptop]
         vscode[VS Code + Claude Code]
@@ -99,6 +102,7 @@ The Podman database and your native PostgreSQL are separate servers on different
 ## 6. Request flow (planned)
 
 ```mermaid
+%%{init: {'theme': 'default', 'flowchart': {'useMaxWidth': false, 'htmlLabels': true}, 'sequence': {'useMaxWidth': false}, 'er': {'useMaxWidth': false}, 'themeVariables': {'fontSize': '16px'}}}%%
 sequenceDiagram
     actor U as User
     participant UI as React UI
@@ -133,6 +137,7 @@ When a Claude feature is involved, the service calls `agriflow.claude` instead o
 ## 8. Tool-use loop (Phase 6)
 
 ```mermaid
+%%{init: {'theme': 'default', 'flowchart': {'useMaxWidth': false, 'htmlLabels': true}, 'sequence': {'useMaxWidth': false}, 'er': {'useMaxWidth': false}, 'themeVariables': {'fontSize': '16px'}}}%%
 flowchart LR
     q([Question]) --> ask[Ask Claude with tool list]
     ask --> stop{stop_reason?}
@@ -152,6 +157,7 @@ Every tool call is validated and read-only. A bad call returns an error result t
 Each box is a folder under `src/agriflow/`. Each arrow means "imports from". The arrows show the rules: the API calls services, services call repositories, and only the `claude` folder talks to Anthropic.
 
 ```mermaid
+%%{init: {'theme': 'default', 'flowchart': {'useMaxWidth': false, 'htmlLabels': true}, 'sequence': {'useMaxWidth': false}, 'er': {'useMaxWidth': false}, 'themeVariables': {'fontSize': '16px'}}}%%
 flowchart TB
     api[api<br/>routes, deps, main]
     agents[agents<br/>tools, farm agent, schemas]
@@ -234,6 +240,7 @@ Two things to keep in mind:
 Claude is called once, and its reply must match the `FieldRecommendation` format.
 
 ```mermaid
+%%{init: {'theme': 'default', 'flowchart': {'useMaxWidth': false, 'htmlLabels': true}, 'sequence': {'useMaxWidth': false}, 'er': {'useMaxWidth': false}, 'themeVariables': {'fontSize': '16px'}}}%%
 flowchart TB
     user([Farmer clicks Get recommendation]) --> ui[Fields screen]
     ui -->|POST recommendation for a field| route[API route]
@@ -261,6 +268,7 @@ flowchart TB
 Claude reads the PDF itself, and its answer carries page citations. Hidden thinking is off, because on long reports it used the whole output budget.
 
 ```mermaid
+%%{init: {'theme': 'default', 'flowchart': {'useMaxWidth': false, 'htmlLabels': true}, 'sequence': {'useMaxWidth': false}, 'er': {'useMaxWidth': false}, 'themeVariables': {'fontSize': '16px'}}}%%
 flowchart TB
     user([Farmer uploads a PDF and asks a question]) --> ui[Soil report screen]
     ui -->|multipart upload and question| route[API route]
@@ -289,6 +297,7 @@ flowchart TB
 Claude looks at the photo and returns a structured assessment. It doesn't return locations or counts, and the result is framed as a starting point for an expert.
 
 ```mermaid
+%%{init: {'theme': 'default', 'flowchart': {'useMaxWidth': false, 'htmlLabels': true}, 'sequence': {'useMaxWidth': false}, 'er': {'useMaxWidth': false}, 'themeVariables': {'fontSize': '16px'}}}%%
 flowchart TB
     user([Farmer uploads a crop photo]) --> ui[Photo check screen]
     ui -->|multipart upload, optional field| route[API route]
@@ -318,14 +327,15 @@ flowchart TB
 
 The search tool is offered to Claude only when the knowledge base holds at least one document. With an empty knowledge base, a question takes one round instead of two. When no passage matches, the assistant says so and labels its answer as general knowledge.
 
-Claude can call four read-only tools in a loop. Each tool call is checked by our code before it runs, and the loop stops after five rounds.
+Claude can call the read-only tools listed in section 11 in a loop, including the soil, weather and irrigation tools. When code execution is on, Claude can also run short Python for calculations. Each tool call is checked by our code before it runs, and the loop stops after five rounds.
 
 ```mermaid
+%%{init: {'theme': 'default', 'flowchart': {'useMaxWidth': false, 'htmlLabels': true}, 'sequence': {'useMaxWidth': false}, 'er': {'useMaxWidth': false}, 'themeVariables': {'fontSize': '16px'}}}%%
 flowchart TB
     user([Farmer asks a question]) --> ui[Assistant screen]
     ui -->|POST question and optional farm| route[API route]
     route --> agent[FarmAgent starts the loop]
-    agent --> claude{{Claude Haiku 5.5<br/>with the four tools available}}
+    agent --> claude{{Claude Haiku 5.5<br/>with the read-only tools available}}
     claude -->|end_turn: final answer| out[AgentAnswer: text and tools used]
     claude -->|refusal or length limit| safe[Safe message shown]
     claude -->|tool_use: asks for data| validate[Check the tool name and input]
@@ -356,6 +366,7 @@ flowchart TB
 Two outside services take part: Voyage AI turns text into numbers for search, and Claude writes the answer from the passages found. Our code decides which passages are relevant enough, and refuses when none are.
 
 ```mermaid
+%%{init: {'theme': 'default', 'flowchart': {'useMaxWidth': false, 'htmlLabels': true}, 'sequence': {'useMaxWidth': false}, 'er': {'useMaxWidth': false}, 'themeVariables': {'fontSize': '16px'}}}%%
 flowchart TB
     user([Farmer asks a question]) --> ui[Knowledge screen]
     ui -->|POST question| route[API route]
@@ -402,6 +413,7 @@ flowchart TB
 | `__init__.py` | A one-line package description |
 
 ```mermaid
+%%{init: {'theme': 'default', 'flowchart': {'useMaxWidth': false, 'htmlLabels': true}, 'sequence': {'useMaxWidth': false}, 'er': {'useMaxWidth': false}, 'themeVariables': {'fontSize': '16px'}}}%%
 flowchart TB
     route[api/routes/agent.py<br/>POST /agent/ask] -->|question and optional farm| loop[farm_agent.py<br/>FarmAgent loop]
     loop -->|tool list and messages| claude{{Claude via claude/client.py<br/>create_message}}
@@ -453,6 +465,12 @@ Claude sees each tool's name, description and input rules, and the executor runs
 | `get_farm` | `farm_id` (UUID) | one farm |
 | `list_fields` | `farm_id` (UUID) | the farm's fields (name, area, soil type) |
 | `list_crops` | `field_id` (UUID) | the field's crops (name, dates) |
+| `get_soil_moisture` | `field_id`, `days` (1 to 30) | latest, min, max, mean and daily means of soil moisture, with the source (`simulated` or sensor) |
+| `get_soil_temperature` | `field_id`, `days` (1 to 30) | the same summary for soil temperature at 30 cm, in degrees Celsius |
+| `get_soil_moisture_forecast` | `field_id`, `hours` (1 to 72) | a forecast for the next hours, and a reliability check against the last 7 days |
+| `get_weather` | `farm_id`, `days` (1 to 30) | total rain, temperature range, mean humidity and daily rain |
+| `get_irrigation` | `field_id`, `days` (1 to 30) | how many times the field was watered, the total in mm, and the latest events |
+| code execution (Anthropic server tool) | nothing: Claude writes the code | the computed result, shown in the answer; runs inside Anthropic's response, not in our code |
 | `search_knowledge` | `question` (text) | passages from the knowledge base, with document, page and similarity |
 
 The executor checks each input before running it. An unknown tool, an extra field, a bad UUID or a missing item returns an error result, and Claude is told the call failed. Results are capped at 20 items.
@@ -464,6 +482,7 @@ Sources: `src/agriflow/agents/schemas.py`, `src/agriflow/agents/tools.py`, `src/
 All Claude calls go through one layer, `src/agriflow/claude/client.py`. Each feature uses one of its functions, and the layer applies the shared rules: the model and token limits from settings, usage logging, and mock mode for tests.
 
 ```mermaid
+%%{init: {'theme': 'default', 'flowchart': {'useMaxWidth': false, 'htmlLabels': true}, 'sequence': {'useMaxWidth': false}, 'er': {'useMaxWidth': false}, 'themeVariables': {'fontSize': '16px'}}}%%
 flowchart TB
     chat[Chat route] --> stream[stream_reply<br/>streaming text]
     agent[Farm assistant loop] --> create[create_message<br/>with tool list]
@@ -492,7 +511,7 @@ flowchart TB
 | Messages API, single reply | First call, and the tool loop | `create_message` | In use |
 | Streaming | Chat, word by word | `stream_reply` | In use |
 | Structured outputs with Pydantic | Field recommendation, photo check | `parse_structured` | In use |
-| Tool use with strict schemas | Farm assistant, four read-only tools | `create_message` with tools | In use |
+| Tool use with strict schemas | Farm assistant, ten read-only tools | `create_message` with tools | In use |
 | Vision, image input | Photo check | `parse_structured` with an image block | In use |
 | PDF input with citations | Soil report questions | `ask_with_document` | In use |
 | Thinking and effort controls | Document answers: thinking off, low effort | `ask_with_document` | In use |
@@ -506,10 +525,11 @@ flowchart TB
 | Files API | Upload a report once and reuse it | not yet | Phase 9 |
 | Memory tool | Per-farm preferences | not yet | Phase 13 |
 | MCP server | Farm data for Claude Desktop | not yet | Phase 11 |
-| Web search and code execution tools | Current advice, statistics | not yet | Phase 10 or later |
+| Code execution tool | Statistics over readings | in use, on by default | Phase 10 |
+| Web search tool | Current advice | not yet | Phase 10 or later |
 | Claude Code setup | `CLAUDE.md` and project skills | in use | Hooks and subagents: Phase 9 |
 
-The five read-only tools in the farm assistant are described in section 11.
+The read-only tools in the farm assistant are described in section 11.
 
 ## 13. Implementation files: tooling and RAG
 
@@ -556,6 +576,7 @@ Where each part of the Claude tooling and the RAG pipeline lives. Links are rela
 How a change to the app is measured before it's accepted. Every Claude call is recorded with its tokens and cost. The evaluation set runs the real features against fixed questions and expected facts, and the gate rejects any change that makes a passing case fail.
 
 ```mermaid
+%%{init: {'theme': 'default', 'flowchart': {'useMaxWidth': false, 'htmlLabels': true}, 'sequence': {'useMaxWidth': false}, 'er': {'useMaxWidth': false}, 'themeVariables': {'fontSize': '16px'}}}%%
 flowchart TB
     cases[(evals/cases.json<br/>questions and expected facts)] --> runner[evals/runner.py<br/>runs each case]
     fixtures[(evals/fixtures<br/>known soil report)] --> runner
@@ -596,6 +617,7 @@ The results files stay on your computer, and only the baseline is committed. A r
 A batch sends many requests at once, at half the normal price, and returns the results later, in any order. So the job has two steps: submit once a night, and collect the results after the batch has ended. Every result is checked against the same recommendation format the live call uses.
 
 ```mermaid
+%%{init: {'theme': 'default', 'flowchart': {'useMaxWidth': false, 'htmlLabels': true}, 'sequence': {'useMaxWidth': false}, 'er': {'useMaxWidth': false}, 'themeVariables': {'fontSize': '16px'}}}%%
 flowchart TB
     trigger([Nightly run: python -m agriflow.batch submit]) --> fields[(Every field in the database)]
     fields --> build[One request per field<br/>custom_id is the field id<br/>output format: the recommendation schema]
@@ -640,3 +662,410 @@ flowchart TB
 | Schema changes | Alembic migrations | Phase 2 in `docs/phases.md` |
 | Frontend | React + TypeScript + Vite | `docs/phases.md` (Phase 11) |
 | Default model | Haiku 5.5 at runtime, Sonnet 5.5 for orchestration | `CLAUDE.md` |
+
+---
+
+## 16. Time-series storage and jobs (Phase 10)
+
+Soil moisture, soil temperature, weather and irrigation readings are stored in TimescaleDB hypertables, inside the Podman PostgreSQL container. The migrations `3e8b1d6f0a24`, `c4a7e2f19b30` and `7d2a9e4c1b58` create them, and `scripts/seed_readings.py` loads simulated rows. Section 17 has the detailed diagrams. Only the database runs the scheduled jobs. Nothing in the Python code calls `run_job` or `compress_chunk`.
+
+```mermaid
+%%{init: {'theme': 'default', 'flowchart': {'useMaxWidth': false, 'htmlLabels': true}, 'sequence': {'useMaxWidth': false}, 'er': {'useMaxWidth': false}, 'themeVariables': {'fontSize': '16px'}}}%%
+flowchart TD
+    subgraph Source["Source code in this repo"]
+        M["Migration 3e8b1d6f0a24"]
+        S["scripts/seed_readings.py"]
+        R["ReadingRepository add_soil and add_weather"]
+    end
+
+    subgraph Podman["Podman VM: agriflow-db container, PostgreSQL 18 with TimescaleDB 2.32.2"]
+        T["Plain tables soil_moisture_readings and weather_readings"]
+        H["create_hypertable on observed_at, 7-day chunk interval"]
+        P["Policies stored as jobs: 1004 and 1006 compression, 1005 and 1007 retention"]
+        INS["INSERT ... ON CONFLICT DO NOTHING"]
+        C["New chunk table _hyper_N_M_chunk for the 7-day window"]
+        BG["Background workers: launcher and scheduler"]
+        CJ["policy_compression every 12 hours"]
+        RJ["policy_retention every 1 day"]
+        CMP["Chunks ending more than 7 days ago: compressed"]
+        DEL["Chunks older than 2 years: dropped"]
+    end
+
+    subgraph Mac["Your Mac"]
+        PG["pgAdmin or psql at 127.0.0.1:5433"]
+        MAN["Manual CALL run_job by job ID"]
+    end
+
+    M --> T --> H --> P
+    S --> R --> INS --> C
+    P --> BG
+    BG --> CJ --> CMP
+    BG --> RJ --> DEL
+    MAN -.-> CJ
+    PG -.->|"reads chunks and jobs views"| C
+```
+
+**How to read it**
+
+- **Setup:** the migration creates the tables, makes them hypertables, and registers the compression and retention policies as jobs.
+- **Writes:** an insert into a week with no chunk creates the chunk. Only inserts create chunks.
+- **Jobs:** the background workers run compression and retention on schedule. They don't add rows.
+- **Inspecting:** `timescaledb_information.chunks`, `timescaledb_information.jobs` and `pg_stat_activity` show chunks, jobs and workers.
+
+**Verified:** 1,440 soil and 1,440 weather rows across 10 chunks each. Eight chunks per table are compressed after a manual `run_job`. The retention job ran on schedule and succeeded, and dropped nothing, because no chunk is older than 2 years.
+
+## 17. Phase 10 architecture in detail
+
+This section covers everything Phase 10 adds: the four reading tables, the daily aggregate, the forecast, the import path, the Assistant tools, code execution and the evaluation gate. Each diagram shows one part. Status: built unless marked planned.
+
+### 17.1 Components and how they connect
+
+```mermaid
+%%{init: {'theme': 'default', 'flowchart': {'useMaxWidth': false, 'htmlLabels': true}, 'sequence': {'useMaxWidth': false}, 'er': {'useMaxWidth': false}, 'themeVariables': {'fontSize': '16px'}}}%%
+flowchart LR
+    subgraph Screens["React app"]
+        AS["Assistant screen"]
+        CS["Chat screen"]
+        FS["Fields screen"]
+    end
+
+    subgraph API["FastAPI routes"]
+        AG["POST /agent/ask"]
+        CH["POST /chat/stream"]
+        RC["POST /fields/id/recommendation"]
+    end
+
+    subgraph Services["Services"]
+        FA["FarmAgent loop"]
+        CSV["ChatService"]
+        RS["ReadingService summaries and forecast"]
+        TE["ToolExecutor validates tool input"]
+        RECS["RecommendationService"]
+    end
+
+    subgraph Pure["Pure Python, no Claude"]
+        FC["forecasting: seasonal forecast and backtest"]
+        SIM["forecasting: simulators"]
+        IMP["imports: CSV parser and validation"]
+    end
+
+    subgraph Repos["Repositories"]
+        RR["ReadingRepository"]
+        FR["Farm and field repositories"]
+    end
+
+    subgraph DB["PostgreSQL 18 with TimescaleDB, in Podman"]
+        HT["Hypertables: soil moisture, soil temperature, weather, irrigation"]
+        AGG["Continuous aggregate soil_moisture_daily"]
+    end
+
+    subgraph Claude["Claude layer agriflow.claude"]
+        CM["create_message: the only Anthropic call site"]
+    end
+
+    AS --> AG
+    CS --> CH
+    FS --> RC
+    AG --> FA
+    CH --> CSV
+    RC --> RECS
+    FA --> TE
+    FA --> CM
+    TE --> RS
+    RS --> FC
+    RS --> RR
+    IMP --> RR
+    SIM --> RR
+    RR --> HT
+    RR --> AGG
+    AGG -.->|"refreshed from"| HT
+    RECS --> FR
+    FR --> DB
+    CM --> ANT[("Anthropic API")]
+    FA -.->|"code_execution runs inside the response"| ANT
+
+    classDef built fill:#c8e6c9,stroke:#2e7d32,color:#000
+    classDef external fill:#e3f2fd,stroke:#1565c0,color:#000
+    class AS,CS,FS,AG,CH,RC,FA,CSV,RS,TE,RECS,FC,SIM,IMP,RR,FR,HT,AGG,CM built
+    class ANT external
+```
+
+Every Claude call goes through `agriflow.claude.client`. The forecast and the summaries are computed in Python, and Claude only reads them and explains them.
+
+### 17.2 Data model: the reading tables
+
+```mermaid
+%%{init: {'theme': 'default', 'flowchart': {'useMaxWidth': false, 'htmlLabels': true}, 'sequence': {'useMaxWidth': false}, 'er': {'useMaxWidth': false}, 'themeVariables': {'fontSize': '16px'}}}%%
+erDiagram
+    FARM ||--o{ FIELD : "has"
+    FARM ||--o{ WEATHER_READINGS : "observed at"
+    FIELD ||--o{ SOIL_MOISTURE_READINGS : "measured in"
+    FIELD ||--o{ SOIL_TEMPERATURE_READINGS : "measured in"
+    FIELD ||--o{ IRRIGATION_EVENTS : "watered"
+    SOIL_MOISTURE_READINGS ||--o{ SOIL_MOISTURE_DAILY : "summarised into"
+
+    FARM {
+        uuid id PK
+        string name
+    }
+    FIELD {
+        uuid id PK
+        uuid farm_id FK
+        string name
+        float area_ha
+    }
+    SOIL_MOISTURE_READINGS {
+        uuid field_id PK
+        int depth_cm PK
+        timestamptz observed_at PK
+        float moisture_pct
+        string source
+    }
+    SOIL_TEMPERATURE_READINGS {
+        uuid field_id PK
+        int depth_cm PK
+        timestamptz observed_at PK
+        float temperature_c
+        string source
+    }
+    WEATHER_READINGS {
+        uuid farm_id PK
+        timestamptz observed_at PK
+        float temp_c
+        float rain_mm
+        float humidity_pct
+        string source
+    }
+    IRRIGATION_EVENTS {
+        uuid field_id PK
+        timestamptz observed_at PK
+        float applied_mm
+        string source
+    }
+    SOIL_MOISTURE_DAILY {
+        uuid field_id
+        int depth_cm
+        timestamptz day
+        float mean_pct
+        float min_pct
+        float max_pct
+        int readings
+    }
+```
+
+The primary keys include `observed_at`, which TimescaleDB requires for a hypertable. The primary key is also what makes a second import of the same hour a no-op. `source` is `simulated` for generated rows, or a sensor id for real ones. `SOIL_MOISTURE_DAILY` is a view, not a table you write to.
+
+### 17.3 Life of a reading inside TimescaleDB
+
+```mermaid
+%%{init: {'theme': 'default', 'flowchart': {'useMaxWidth': false, 'htmlLabels': true}, 'sequence': {'useMaxWidth': false}, 'er': {'useMaxWidth': false}, 'themeVariables': {'fontSize': '16px'}}}%%
+flowchart TD
+    W["A row is inserted, for example 2026-12-05 06:00"] --> CHK{"A chunk exists for that 7-day window?"}
+    CHK -->|"no"| NEW["TimescaleDB creates a chunk table in _timescaledb_internal"]
+    CHK -->|"yes"| ADD["Row goes into the existing chunk"]
+    NEW --> ADD
+    ADD --> AGE{"Chunk older than 7 days?"}
+    AGE -->|"no: still recent"| RAW["Stays uncompressed, fast to write"]
+    AGE -->|"yes"| COMP["Compression policy: chunk stored column by column, grouped by field_id and depth_cm"]
+    COMP --> OLD{"Older than 2 years?"}
+    OLD -->|"yes"| DROP["Retention policy drops the whole chunk"]
+    OLD -->|"no"| KEEP["Kept, still queryable"]
+
+    subgraph Jobs["Background jobs, run by the database, not by Python"]
+        J1["Compression policy: every 12 hours"]
+        J2["Retention policy: every day"]
+        J3["Aggregate refresh: every hour, last 30 days, skips the last hour"]
+    end
+    J1 -.-> COMP
+    J2 -.-> DROP
+    J3 -.->|"recomputes daily buckets"| AGGR["soil_moisture_daily"]
+
+    Q["Query: SELECT ... WHERE observed_at >= since"] --> PRUNE["Planner skips chunks outside the window"]
+    PRUNE --> READ["Compressed chunks are decompressed in memory for this query only"]
+```
+
+Only inserts create chunks, and only the jobs compress or drop them. The stored data on disk is not rewritten by a query. Filtering on `field_id` lets the planner skip whole compressed segments.
+
+### 17.4 Writing readings: simulator, CSV import and sensors
+
+```mermaid
+%%{init: {'theme': 'default', 'flowchart': {'useMaxWidth': false, 'htmlLabels': true}, 'sequence': {'useMaxWidth': false}, 'er': {'useMaxWidth': false}, 'themeVariables': {'fontSize': '16px'}}}%%
+flowchart LR
+    subgraph Sources["Where readings come from"]
+        SIM["scripts/seed_readings.py: simulated, deterministic per field"]
+        CSVF["A CSV file from a sensor export"]
+        SENS["Live sensor feed: planned, not built"]
+    end
+
+    subgraph Import["Validation, before any write"]
+        HDR{"Header matches the kind exactly?"}
+        ROWS["Each row: types, ranges, timezone present"]
+        SRC{"source is 'simulated'?"}
+        IDS{"Every field_id or farm_id exists?"}
+        ALL{"Any row wrong?"}
+    end
+
+    subgraph Store["Repository writes"]
+        INS["INSERT ... ON CONFLICT DO NOTHING ... RETURNING"]
+        COUNT["Count of rows actually inserted"]
+    end
+
+    SIM --> INS
+    CSVF --> HDR
+    HDR -->|"no"| REJ["Reject: nothing stored"]
+    HDR -->|"yes"| ROWS --> SRC
+    SRC -->|"yes"| REJ
+    SRC -->|"no"| IDS
+    IDS -->|"no"| REJ
+    IDS -->|"yes"| ALL
+    ALL -->|"yes: list every bad line"| REJ
+    ALL -->|"no"| INS --> COUNT
+    SENS -.->|"same validation rules"| ROWS
+
+    classDef planned fill:#f5f5f5,stroke:#9e9e9e,stroke-dasharray:5 5,color:#555
+    class SENS planned
+```
+
+The import is all or nothing: one bad row stores nothing. Rows labelled `simulated` are refused, so test data cannot enter the real tables. A repeated import skips rows that already exist. `scripts/import_readings.py` runs this flow; `parse_csv` in `src/agriflow/imports/readings_csv.py` performs the validation.
+
+### 17.5 Asking the Assistant a question about readings
+
+```mermaid
+%%{init: {'theme': 'default', 'flowchart': {'useMaxWidth': false, 'htmlLabels': true}, 'sequence': {'useMaxWidth': false}, 'er': {'useMaxWidth': false}, 'themeVariables': {'fontSize': '16px'}}}%%
+sequenceDiagram
+    autonumber
+    participant U as User
+    participant UI as Assistant screen
+    participant API as POST /agent/ask
+    participant AG as FarmAgent
+    participant CL as create_message
+    participant AN as Anthropic API
+    participant TE as ToolExecutor
+    participant RS as ReadingService
+    participant DB as PostgreSQL
+
+    U->>UI: "Average soil moisture on Plot A?"
+    UI->>API: question and farm id
+    API->>AG: answer(question)
+    loop at most max_tool_rounds + 1 times
+        AG->>CL: messages, tools (client tools + code_execution)
+        CL->>AN: Messages API call, effort low, thinking off
+        AN-->>CL: response with stop_reason
+        alt stop_reason = tool_use
+            CL-->>AG: tool_use blocks
+            AG->>TE: run(name, input) after Pydantic validation
+            TE->>RS: soil_moisture_summary(field_id, days)
+            RS->>DB: SELECT readings in window
+            DB-->>RS: rows
+            RS-->>TE: summary with sources and daily means
+            TE-->>AG: JSON result, is_error flag
+            AG->>AG: append tool_result, next round
+        else stop_reason = pause_turn
+            CL-->>AG: server tool still running (code execution)
+            AG->>AG: append turn unchanged, next round
+        else stop_reason = end_turn
+            CL-->>AG: final text
+            AG-->>API: AgentAnswer(text, tools_used, stop_reason)
+        end
+    end
+    API-->>UI: answer, with tools_used shown
+    UI-->>U: answer, "simulated" stated when the source says so
+```
+
+Three rules hold along this path. A tool error goes back to Claude as an error result rather than stopping the loop. The round limit stops a runaway loop. A `refusal` stop returns a safe message. Server tools such as code execution run inside Anthropic's response, so the loop records them in `tools_used` without sending anything back.
+
+### 17.6 Forecast: which parts are machine learning and which are language
+
+```mermaid
+%%{init: {'theme': 'default', 'flowchart': {'useMaxWidth': false, 'htmlLabels': true}, 'sequence': {'useMaxWidth': false}, 'er': {'useMaxWidth': false}, 'themeVariables': {'fontSize': '16px'}}}%%
+flowchart TD
+    H["Last 60 days of soil moisture for one field, 30 cm, hourly"] --> OBS["List of Observation: time and value"]
+
+    subgraph Model["forecasting/baseline.py: pure Python"]
+        ANCH["Anchor on the latest reading"]
+        SHAPE["Hour-of-day shape learned from history"]
+        DRIFT["Daily drift: median change over 14 days, damped by 0.9 per hour"]
+        FC["Forecast for the next 1 to 72 hours"]
+        BT["Backtest: hold out the last 168 hours"]
+        CMP["Compare: 'same as now' (naive) against seasonal model, mean absolute error"]
+    end
+
+    OBS --> ANCH --> FC
+    OBS --> SHAPE --> FC
+    DRIFT --> FC
+    OBS --> BT --> CMP
+
+    FC --> OUT["Tool result: forecast points, model name, sources"]
+    CMP --> REL["Tool result: reliability check, naive and model error, beats naive yes or no"]
+    OUT --> LLM["Claude explains it as an estimate, names the source, states the reliability"]
+    REL --> LLM
+
+    classDef ml fill:#c8e6c9,stroke:#2e7d32,color:#000
+    classDef llm fill:#e3f2fd,stroke:#1565c0,color:#000
+    class ANCH,SHAPE,DRIFT,FC,BT,CMP ml
+    class LLM llm
+```
+
+The forecast is a classical model with no Claude involved. Claude reads the numbers, labels them as an estimate, and reports how well the model did on the last 7 days. The 24-hour test is the done-when criterion: the model beat the naive forecast on 124 of 200 fresh seeds (62%). The 168-hour horizon does not meet the same bar.
+
+### 17.7 Evaluation gate for Phase 10 cases
+
+```mermaid
+%%{init: {'theme': 'default', 'flowchart': {'useMaxWidth': false, 'htmlLabels': true}, 'sequence': {'useMaxWidth': false}, 'er': {'useMaxWidth': false}, 'themeVariables': {'fontSize': '16px'}}}%%
+flowchart LR
+    CASES["evals/cases.json: 21 cases, including 3 statistics cases"] --> RUN["python -m evals --live"]
+    RUN --> CTX["build_context: ReadingService on the real database"]
+    CTX --> ASK["Each case asks the Assistant, with code_execution on"]
+    ASK --> SCORE["Rule-based scoring: must_contain, must_contain_any, expect_tools"]
+    SCORE --> RES["evals/results/run-*.json: answer, tools, cost per case"]
+    RES --> GATE{"python -m evals --live --gate"}
+    BASE["evals/baseline.json: 21 cases that must keep passing"] --> GATE
+    GATE -->|"all baseline cases pass"| OK["GATE PASSED: merge allowed"]
+    GATE -->|"any baseline case fails"| NO["GATE FAILED: fix before merging"]
+    UPD["--update-baseline, then commit evals/baseline.json"] -.-> BASE
+```
+
+The gate checks only cases in the baseline, so a new case joins the gate only after `--update-baseline` is run and the file is committed. Each run records its cost, which is how the statistics cases were compared with code execution off and on.
+
+### 17.8 Where it runs on the Mac
+
+```mermaid
+%%{init: {'theme': 'default', 'flowchart': {'useMaxWidth': false, 'htmlLabels': true}, 'sequence': {'useMaxWidth': false}, 'er': {'useMaxWidth': false}, 'themeVariables': {'fontSize': '16px'}}}%%
+flowchart LR
+    subgraph Mac["Your Mac (Apple silicon)"]
+        APP["uvicorn, pytest, alembic, scripts, evals: Python 3.11+ in .venv"]
+        PGA["pgAdmin or psql"]
+        subgraph VM["Podman machine: libkrun VM"]
+            subgraph CT["Container agriflow-db"]
+                PG["PostgreSQL 18"]
+                TS["TimescaleDB 2.32.2 and pgvector 0.8.7"]
+                DATA[("Volume agriflow-pgdata: all tables and chunks")]
+            end
+        end
+    end
+    APP -->|"127.0.0.1:5433"| PG
+    PGA -->|"127.0.0.1:5433"| PG
+    PG --- TS --- DATA
+    APP -->|"HTTPS"| ANT[("Anthropic API")]
+    APP -->|"HTTPS"| VOY[("Voyage AI embeddings")]
+```
+
+The database runs in the Podman VM, and the Python code runs on the Mac and connects to `127.0.0.1:5433`. The data lives in a named volume, so it survives a container restart. Only the database runs the scheduled jobs.
+
+### 17.9 Phase 10 status by component
+
+| Component | Status | Where |
+|---|---|---|
+| Hypertables: soil moisture, soil temperature, weather, irrigation | Built | Migrations `3e8b1d6f0a24`, `c4a7e2f19b30`, `7d2a9e4c1b58` |
+| Compression and retention on all four | Built | Same migrations |
+| Daily aggregate `soil_moisture_daily`, refreshed hourly | Built, not read by agents yet | Migration `5b9d0c2a7f41`, `agriflow.db.aggregates` |
+| Simulated data, labelled `simulated` | Built | `forecasting/simulate.py`, `scripts/seed_readings.py` |
+| CSV import with all-or-nothing validation | Built, not run on a real file | `imports/readings_csv.py`, `scripts/import_readings.py` |
+| Live sensor feed | Planned | Needs sensors |
+| Seasonal soil moisture forecast, 1 to 72 hours | Built | `forecasting/baseline.py` |
+| Forecast uses rain or temperature as inputs | Planned | Not built |
+| Assistant tools: soil moisture, temperature, weather, irrigation, forecast | Built | `agents/tools.py` |
+| Code execution for statistics | Built, on by default | `AGRIFLOW_CODE_EXECUTION` |
+| Pattern analysis across rain, temperature and moisture | Planned | Not built |
+| Evaluation cases for readings and statistics | Built, 21 cases in baseline | `evals/cases.json` |
+| Voyage AI payment method | Open | Owner decision |

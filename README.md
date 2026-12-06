@@ -15,7 +15,8 @@ An AI-powered agricultural intelligence platform, built as a hands-on project fo
 | 7 | Vision and PDFs | Done |
 | 8 | RAG with citations | Done |
 | 9 | Cost, caching and evals | Done |
-| 10–22 | Vision, RAG, cost and evals, time-series, MCP, agents, feedback, guardrails, UI, deployment, events | Planned, see [docs/phases.md](docs/phases.md) |
+| 10 | Time-series data and forecasting | In progress |
+| 11–22 | MCP, multi-agent, feedback, guardrails, observability, open-source and vision models, full UI, deployment, events, workflows, gateway | Planned, see [docs/phases.md](docs/phases.md) |
 
 ## Documentation
 
@@ -34,18 +35,19 @@ pip install -e ".[dev]"
 copy .env.example .env   # then put your key in .env
 ```
 
-Start the database (Podman, PostgreSQL 18 with pgvector, on port 5433):
+Start the database (Podman, PostgreSQL 18 with TimescaleDB and pgvector, on port 5433). The image is the TimescaleDB one, and its data directory is `/home/postgres/pgdata/data`:
 
 ```bash
 podman volume create agriflow-pgdata
-podman run -d --name agriflow-db -e POSTGRES_USER=agriflow -e POSTGRES_PASSWORD=agriflow -e POSTGRES_DB=agriflow -p 5433:5432 -v agriflow-pgdata:/var/lib/postgresql docker.io/pgvector/pgvector:pg18
+podman run -d --name agriflow-db -e POSTGRES_USER=agriflow -e POSTGRES_PASSWORD=agriflow -e POSTGRES_DB=agriflow -p 5433:5432 -v agriflow-pgdata:/home/postgres/pgdata/data docker.io/timescale/timescaledb-ha:pg18
 ```
 
-Create the test database once, and enable the vector extension in both databases:
+Create the test database once, and enable the vector and TimescaleDB extensions in the main database (the migration also enables TimescaleDB, so this is a check):
 
 ```bash
 podman exec agriflow-db psql -U agriflow -d agriflow -c "CREATE DATABASE agriflow_test;"
 podman exec agriflow-db psql -U agriflow -d agriflow -c "CREATE EXTENSION IF NOT EXISTS vector;"
+podman exec agriflow-db psql -U agriflow -d agriflow -c "CREATE EXTENSION IF NOT EXISTS timescaledb;"
 podman exec agriflow-db psql -U agriflow -d agriflow_test -c "CREATE EXTENSION IF NOT EXISTS vector;"
 ```
 
