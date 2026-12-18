@@ -135,6 +135,10 @@ Use these after you've added a farm, a field and a crop, and uploaded a document
 
 `.env` holds the Anthropic API key and is git-ignored. Never commit it or paste it into chat.
 
+## Disclaimer
+
+AGRIFLOW-AI is a learning and research project. Its recommendations, photo checks, soil report answers and forecasts are drafts for a qualified agronomist to review. Do not rely on them alone for decisions about crops, soil, irrigation or pest control. Much of the data in the project is simulated, and the app labels it as such.
+
 ## License
 
 MIT. See [LICENSE](LICENSE).
