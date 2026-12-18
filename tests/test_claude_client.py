@@ -17,3 +17,31 @@ def test_mock_message_shape():
     msg = mock_message("hi")
     assert msg.content[0].text == "hi"
     assert msg.stop_reason == "end_turn"
+
+
+def test_structured_call_failure_becomes_unavailable(monkeypatch):
+    # A Claude API failure must become a typed error the API can answer with 503,
+    # not an unhandled exception. No network is used: the client is replaced.
+    import httpx
+    import pytest
+    from anthropic import APIConnectionError
+    from pydantic import BaseModel
+
+    from agriflow.claude import client as claude_client
+    from agriflow.config import settings
+
+    class Answer(BaseModel):
+        text: str
+
+    class FailingMessages:
+        def parse(self, **_: object) -> None:
+            raise APIConnectionError(request=httpx.Request("POST", "https://api.anthropic.com/v1/messages"))
+
+    class FakeClient:
+        messages = FailingMessages()
+
+    monkeypatch.setattr(settings, "mock_claude", False)
+    monkeypatch.setattr(claude_client, "get_client", lambda: FakeClient())
+
+    with pytest.raises(claude_client.ModelUnavailableError):
+        claude_client.parse_structured("system", [{"role": "user", "content": "hi"}], Answer)

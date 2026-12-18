@@ -15,7 +15,7 @@ from agriflow.api.routes.farms import router as farms_router
 from agriflow.api.routes.fields import farm_fields_router, fields_router
 from agriflow.api.routes.knowledge import router as knowledge_router
 from agriflow.api.routes.readings import router as readings_router
-from agriflow.claude.client import ModelReplyError
+from agriflow.claude.client import ModelReplyError, ModelUnavailableError
 from agriflow.services.errors import BusinessRuleError, NotFoundError
 
 
@@ -49,6 +49,11 @@ def create_app() -> FastAPI:
     async def model_reply(_: Request, exc: ModelReplyError) -> JSONResponse:
         # 502: the upstream model answered, but not usably. Ask the user to retry.
         return JSONResponse(status_code=502, content={"detail": str(exc)})
+
+    @app.exception_handler(ModelUnavailableError)
+    async def model_unavailable(_: Request, exc: ModelUnavailableError) -> JSONResponse:
+        # 503: Claude could not be reached or refused the call. Retrying later may work.
+        return JSONResponse(status_code=503, content={"detail": str(exc)})
 
     @app.get("/health", tags=["system"])
     def health() -> dict[str, str]:
