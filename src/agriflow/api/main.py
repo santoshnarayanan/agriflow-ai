@@ -14,6 +14,7 @@ from agriflow.api.routes.documents import router as documents_router
 from agriflow.api.routes.farms import router as farms_router
 from agriflow.api.routes.fields import farm_fields_router, fields_router
 from agriflow.api.routes.knowledge import router as knowledge_router
+from agriflow.api.routes.readings import router as readings_router
 from agriflow.claude.client import ModelReplyError
 from agriflow.services.errors import BusinessRuleError, NotFoundError
 
@@ -34,6 +35,7 @@ def create_app() -> FastAPI:
     app.include_router(agent_router)
     app.include_router(documents_router)
     app.include_router(knowledge_router)
+    app.include_router(readings_router)
 
     @app.exception_handler(NotFoundError)
     async def not_found(_: Request, exc: NotFoundError) -> JSONResponse:

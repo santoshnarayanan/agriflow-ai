@@ -173,6 +173,22 @@ class ReadingService:
             },
         }
 
+    def soil_moisture_scorecard(self, field_id: UUID, holdout_hours: int = 168) -> dict:
+        """The backtest as a plain summary: how the seasonal model compares with 'same as now'."""
+        result = self.soil_moisture_backtest(field_id, holdout_hours)
+        return {
+            "field_id": str(field_id),
+            "holdout_hours": result.holdout_hours,
+            "naive_mae_pct": round(result.naive_mae, 2),
+            "model_mae_pct": round(result.seasonal_mae, 2),
+            "model_beats_naive": result.beats_naive,
+            "improvement_pct": result.improvement_pct,
+            "note": (
+                "Error over one holdout window of stored readings. This is not the 24-hour test "
+                "across many simulated seeds described in docs/phases.md."
+            ),
+        }
+
     def soil_moisture_backtest(self, field_id: UUID, holdout_hours: int = 168) -> Backtest:
         """Score the soil moisture forecast on the last `holdout_hours` of stored readings."""
         self._fields.get(field_id)
