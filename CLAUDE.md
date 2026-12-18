@@ -23,7 +23,7 @@ Full vision: `project-knowledge/Project Envison.txt`. Background documents are i
 - Nightly batch (phase 9+): `python -m agriflow.batch submit`, then later `python -m agriflow.batch collect`. Results are saved in `batch_runs/` (git-ignored).
 - Evaluation gate (phase 9+): `python -m evals --live --gate` before merging a change. It fails if any case in `evals/baseline.json` no longer passes. Update the baseline only with `--update-baseline`, and commit that file.
 - Evaluation set (phase 9+): `python -m evals --live` (calls Claude, spends credits); one case: `python -m evals --live --case ID`. Without `--live` it does nothing.
-- Knowledge base (phase 8+): upload a PDF at `/knowledge/documents`, then ask at `/knowledge/ask`, both in the `/docs` page
+- Knowledge base (phase 8+): API only, with no screen in the React app. Upload a PDF with `POST /knowledge/documents`, then ask with `POST /knowledge/ask`. Both are in the interactive API page at `/docs` (FastAPI's generated page, served by `uvicorn`).
 - Readings (phase 10+): `python scripts/seed_readings.py --days 60` loads simulated readings. `python scripts/import_readings.py --kind soil_moisture --file readings.csv` imports real ones; the whole file is checked before anything is stored. Kinds: soil_moisture, soil_temperature, weather, irrigation.
 - Assistant code execution (phase 10+): on by default. `AGRIFLOW_CODE_EXECUTION=false` turns it off.
 
