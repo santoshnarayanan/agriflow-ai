@@ -1,6 +1,6 @@
 # AGRIFLOW-AI Architecture
 
-> Living document. Updated at the end of every phase. Last updated: **Phase 10 (in progress)**.
+> Living document. Updated at the end of every phase. Last updated: **Phase 10 (done, with simulated data)**, checked against `main` on 18 December 2026.
 > Legend: green = built, grey dashed = planned.
 
 ## 1. What the system does
@@ -25,7 +25,7 @@ flowchart LR
     class db,claude,anthropic,svc,repo,api,ui built
 ```
 
-Built so far: the database, the domain, the repositories, the services, the API, the Claude layer (with streaming), and a minimal chat UI. Phase 11 turns the UI into the full app with login and security.
+Built so far: the database, the domain, the repositories, the services, the API, the Claude layer (with streaming), and the React screens through Phase 10. Phase 18 turns the UI into the full app with login and security.
 
 ## 3. Layers and folders
 
@@ -130,7 +130,7 @@ When a Claude feature is involved, the service calls `agriflow.claude` instead o
 
 - Secrets stay in `.env` (git-ignored). The API key is read only by the backend.
 - The browser holds no secrets and calls only our API.
-- Login tokens will live in httpOnly cookies, not `localStorage` (Phase 11).
+- Login tokens will live in httpOnly cookies, not `localStorage` (Phase 18).
 - Every Claude call sets `max_tokens`, logs token usage, and uses the default model `claude-haiku-5-5`.
 - Tests run offline or against the Podman test database. They never call Claude.
 
@@ -660,7 +660,7 @@ flowchart TB
 | Language and SDK | Python 3.11+, official `anthropic` SDK | `CLAUDE.md` |
 | Database | PostgreSQL 18 in Podman, port 5433 | Phase 2 in `docs/phases.md` |
 | Schema changes | Alembic migrations | Phase 2 in `docs/phases.md` |
-| Frontend | React + TypeScript + Vite | `docs/phases.md` (Phase 11) |
+| Frontend | React + TypeScript + Vite | Minimal chat from Phase 5, screens through Phase 10; full UI and login in Phase 18 (`docs/phases.md`) |
 | Default model | Haiku 5.5 at runtime, Sonnet 5.5 for orchestration | `CLAUDE.md` |
 
 ---
@@ -727,12 +727,14 @@ flowchart LR
         AS["Assistant screen"]
         CS["Chat screen"]
         FS["Fields screen"]
+        RDS["Readings screen"]
     end
 
     subgraph API["FastAPI routes"]
         AG["POST /agent/ask"]
         CH["POST /chat/stream"]
         RC["POST /fields/id/recommendation"]
+        RDR["GET readings routes: soil moisture, daily, forecast, scorecard, irrigation, weather"]
     end
 
     subgraph Services["Services"]
@@ -766,6 +768,8 @@ flowchart LR
     AS --> AG
     CS --> CH
     FS --> RC
+    RDS --> RDR
+    RDR --> RS
     AG --> FA
     CH --> CSV
     RC --> RECS
@@ -786,7 +790,7 @@ flowchart LR
 
     classDef built fill:#c8e6c9,stroke:#2e7d32,color:#000
     classDef external fill:#e3f2fd,stroke:#1565c0,color:#000
-    class AS,CS,FS,AG,CH,RC,FA,CSV,RS,TE,RECS,FC,SIM,IMP,RR,FR,HT,AGG,CM built
+    class AS,CS,FS,RDS,AG,CH,RC,RDR,FA,CSV,RS,TE,RECS,FC,SIM,IMP,RR,FR,HT,AGG,CM built
     class ANT external
 ```
 
@@ -1058,13 +1062,15 @@ The database runs in the Podman VM, and the Python code runs on the Mac and conn
 |---|---|---|
 | Hypertables: soil moisture, soil temperature, weather, irrigation | Built | Migrations `3e8b1d6f0a24`, `c4a7e2f19b30`, `7d2a9e4c1b58` |
 | Compression and retention on all four | Built | Same migrations |
-| Daily aggregate `soil_moisture_daily`, refreshed hourly | Built, not read by agents yet | Migration `5b9d0c2a7f41`, `agriflow.db.aggregates` |
+| Daily aggregate `soil_moisture_daily`, refreshed hourly | Built, read by the service and the Readings screen (not yet by the agents) | Migration `5b9d0c2a7f41`, `agriflow.db.aggregates`, `GET /fields/{id}/soil-moisture/daily` |
 | Simulated data, labelled `simulated` | Built | `forecasting/simulate.py`, `scripts/seed_readings.py` |
 | CSV import with all-or-nothing validation | Built, not run on a real file | `imports/readings_csv.py`, `scripts/import_readings.py` |
 | Live sensor feed | Planned | Needs sensors |
 | Seasonal soil moisture forecast, 1 to 72 hours | Built | `forecasting/baseline.py` |
 | Forecast uses rain or temperature as inputs | Planned | Not built |
 | Assistant tools: soil moisture, temperature, weather, irrigation, forecast | Built | `agents/tools.py` |
+| Read-only API routes for readings and the forecast scorecard | Built | `api/routes/readings.py` |
+| Readings screen: soil moisture chart, forecast, scorecard, irrigation, rain | Built | `frontend/src/components/ReadingsScreen.tsx` |
 | Code execution for statistics | Built, on by default | `AGRIFLOW_CODE_EXECUTION` |
 | Pattern analysis across rain, temperature and moisture | Planned | Not built |
 | Evaluation cases for readings and statistics | Built, 21 cases in baseline | `evals/cases.json` |

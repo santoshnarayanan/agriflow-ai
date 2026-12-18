@@ -184,13 +184,13 @@ flowchart TB
 
 **Open items**
 - Start the server yourself to check the interactive docs: `python -m uvicorn agriflow.api.main:app --reload`, then open http://127.0.0.1:8000/docs.
-- No authentication yet. It arrives with the React UI in Phase 11.
+- No authentication yet. It arrives with the full React UI in Phase 18.
 
 ---
 
 ## Phase 5: Chat with streaming and minimal UI
 
-**Goal:** an agronomist assistant that streams its answer as it's written, with a first screen to try it in. Login and the full security work stay in Phase 11.
+**Goal:** an agronomist assistant that streams its answer as it's written, with a first screen to try it in. Login and the full security work stay in Phase 18.
 
 **Built**
 - Backend first:
@@ -215,7 +215,7 @@ flowchart TB
 
 **Open items**
 - Real replies need a live run: set `AGRIFLOW_MOCK_CLAUDE=false`, then start the backend and `npm run dev`. A short chat costs a fraction of a rupee.
-- Login, cookies and CSRF protection arrive in Phase 11.
+- Login, cookies and CSRF protection arrive in Phase 18.
 - Prompt caching for the long agronomist rules is planned for Phase 8.
 
 ---
