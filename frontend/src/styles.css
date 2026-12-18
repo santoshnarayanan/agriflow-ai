@@ -378,3 +378,58 @@ button.ghost {
 .chat-screen .chat {
   min-height: 240px;
 }
+
+/* Readings screen (Phase 10) */
+.chart {
+  width: 100%;
+  height: auto;
+  display: block;
+  margin-top: 8px;
+}
+.chart-grid {
+  stroke: var(--border);
+  stroke-width: 1;
+}
+.chart-label {
+  fill: var(--muted);
+  font-size: 11px;
+}
+.chart-band {
+  fill: var(--accent, #4a90a4);
+  fill-opacity: 0.18;
+}
+.chart-mean {
+  fill: none;
+  stroke: var(--accent, #4a90a4);
+  stroke-width: 2;
+}
+.chart-forecast {
+  fill: none;
+  stroke: var(--accent, #4a90a4);
+  stroke-width: 2;
+  stroke-dasharray: 6 4;
+}
+.chart-irrigation {
+  stroke: #2f7fd1;
+  stroke-width: 1.5;
+  stroke-opacity: 0.6;
+}
+.chart-rain {
+  fill: #2f7fd1;
+  fill-opacity: 0.7;
+}
+.scorecard {
+  border-collapse: collapse;
+  width: 100%;
+  margin: 8px 0;
+}
+.scorecard th,
+.scorecard td {
+  text-align: left;
+  padding: 4px 8px 4px 0;
+  vertical-align: top;
+}
+.scorecard th {
+  font-weight: 600;
+  width: 40%;
+}

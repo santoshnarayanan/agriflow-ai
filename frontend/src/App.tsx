@@ -3,9 +3,10 @@ import { AssistantScreen } from "./components/AssistantScreen";
 import { ChatScreen } from "./components/ChatScreen";
 import { FieldsScreen } from "./components/FieldsScreen";
 import { PhotoScreen } from "./components/PhotoScreen";
+import { ReadingsScreen } from "./components/ReadingsScreen";
 import { SoilReportScreen } from "./components/SoilReportScreen";
 
-type ScreenId = "chat" | "fields" | "assistant" | "photo" | "soil";
+type ScreenId = "chat" | "fields" | "assistant" | "photo" | "soil" | "readings";
 
 const SCREENS: { id: ScreenId; label: string }[] = [
   { id: "chat", label: "Chat" },
@@ -13,6 +14,7 @@ const SCREENS: { id: ScreenId; label: string }[] = [
   { id: "assistant", label: "Assistant" },
   { id: "photo", label: "Photo check" },
   { id: "soil", label: "Soil report" },
+  { id: "readings", label: "Readings" },
 ];
 
 export function App() {
@@ -43,6 +45,7 @@ export function App() {
         {screen === "assistant" && <AssistantScreen />}
         {screen === "photo" && <PhotoScreen />}
         {screen === "soil" && <SoilReportScreen />}
+        {screen === "readings" && <ReadingsScreen />}
       </main>
     </div>
   );

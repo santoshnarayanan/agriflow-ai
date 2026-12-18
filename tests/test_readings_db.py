@@ -8,11 +8,6 @@ from datetime import UTC, datetime, timedelta
 import pytest
 from sqlalchemy import text
 
-from agriflow.db.aggregates import (
-    ADD_SOIL_MOISTURE_DAILY_POLICY_SQL,
-    CREATE_SOIL_MOISTURE_DAILY_SQL,
-    DROP_SOIL_MOISTURE_DAILY_SQL,
-)
 from agriflow.domain.farm import Farm
 from agriflow.domain.field import Field
 from agriflow.forecasting.simulate import (
@@ -67,25 +62,6 @@ def test_soil_temperature_insert_is_idempotent_and_queryable(session):
     assert repo.add_soil_temperature(readings) == 48
     assert repo.add_soil_temperature(readings) == 0
     assert len(repo.soil_temperature_since(field.id, START, depth_cm=30)) == 48
-
-
-@pytest.fixture()
-def daily_view(session, engine):
-    """Create the soil_moisture_daily continuous aggregate for one test, then drop it.
-
-    Continuous aggregates cannot be created or refreshed inside a transaction block, so these
-    statements run on an autocommit connection. The view is dropped after the test so that
-    Base.metadata.drop_all (used by the engine fixture) can still drop soil_moisture_readings.
-    The test session is rolled back first: an open transaction holds a lock on the view.
-    """
-    with engine.connect().execution_options(isolation_level="AUTOCOMMIT") as conn:
-        conn.execute(text(DROP_SOIL_MOISTURE_DAILY_SQL))
-        conn.execute(text(CREATE_SOIL_MOISTURE_DAILY_SQL))
-        conn.execute(text(ADD_SOIL_MOISTURE_DAILY_POLICY_SQL))
-    yield
-    session.rollback()
-    with engine.connect().execution_options(isolation_level="AUTOCOMMIT") as conn:
-        conn.execute(text(DROP_SOIL_MOISTURE_DAILY_SQL))
 
 
 def test_daily_aggregate_matches_hourly_readings(session, engine, daily_view):
