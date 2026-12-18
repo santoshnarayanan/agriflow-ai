@@ -599,7 +599,7 @@ flowchart TB
 
 | Part | File | What it does |
 |---|---|---|
-| Cases | [evals/cases.json](../evals/cases.json) | 14 fixed questions with expected facts, across four screens |
+| Cases | [evals/cases.json](../evals/cases.json) | 21 fixed questions with expected facts and rules |
 | Fixture | [evals/fixtures/soil_report_fixture.pdf](../evals/fixtures/soil_report_fixture.pdf) | A soil report with known values, so expected answers are exact |
 | Runner | [evals/runner.py](../evals/runner.py) | Runs the cases against the real services, records cost per case, writes results |
 | Scoring | [evals/scoring.py](../evals/scoring.py) | Rule-based checks, free and repeatable |
@@ -611,6 +611,52 @@ flowchart TB
 The results files stay on your computer, and only the baseline is committed. A run's score is the reference for the next change, so record it in the phase notes when a baseline changes.
 
 ---
+
+### 14.1 How the files in evals/ connect
+
+The diagram above shows the evaluation flow. This one shows how the files in `evals/` depend on each other, including the fixture scripts and the two JSON files. Setup runs once; the evaluation run is repeated for each change.
+
+```mermaid
+%%{init: {'theme': 'default', 'flowchart': {'useMaxWidth': false, 'htmlLabels': true}, 'sequence': {'useMaxWidth': false}, 'er': {'useMaxWidth': false}, 'themeVariables': {'fontSize': '16px'}}}%%
+flowchart LR
+    PF["pdf_fixture.py<br/>builds the PDF from known text"]
+    FX[("fixtures/soil_report_fixture.pdf")]
+    LF["load_fixtures.py<br/>seeds Green Valley, its fields and crop, Wheat facts"]
+    DB[("PostgreSQL")]
+    CASES[("cases.json<br/>questions and rules")]
+    RUN["runner.py<br/>needs --live"]
+    SVC["Chat, Assistant, Knowledge and Soil report services"]
+    SCORE["scoring.py<br/>plain text checks"]
+    RES[("results/run-*.json<br/>not committed")]
+    BASE[("baseline.json<br/>committed reference")]
+    GATE["gate.py<br/>baseline cases still passing?"]
+    DECIDE{"Gate passed?"}
+
+    PF -->|"setup, once"| FX
+    LF -->|"setup, once"| DB
+    CASES --> RUN
+    FX -->|"soil report cases"| RUN
+    DB -->|"Green Valley and Wheat facts"| RUN
+    RUN --> SVC
+    SVC -->|"answer"| SCORE
+    SCORE --> RES
+    RES --> GATE
+    BASE --> GATE
+    GATE --> DECIDE
+    RUN -. "--update-baseline writes" .-> BASE
+```
+
+| File | Role in the flow |
+|---|---|
+| `pdf_fixture.py` | Builds the soil report PDF from known text. Used once, to create the fixture. |
+| `fixtures/` | Holds the PDF. Soil report cases read it on every run. |
+| `load_fixtures.py` | Writes the Green Valley farm, its fields and crop, and the Wheat facts document into the database. It skips what is already there, so running it twice changes nothing. |
+| `cases.json` | The questions and their rules. Every run reads it. |
+| `runner.py` | Runs the cases through the real services and collects each case's score and cost. Refuses to run without `--live`. |
+| `scoring.py` | Checks one answer against one case's rules. |
+| `results/` | One file per run, with each case's result and the run's cost. Git ignores it. |
+| `baseline.json` | The case ids that passed in the last accepted run. Only `--update-baseline` rewrites it. |
+| `gate.py` | Compares the run with the baseline and lists any case that now fails. |
 
 ### 14.3 Nightly field recommendations as a batch
 
