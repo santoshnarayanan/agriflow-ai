@@ -134,3 +134,7 @@ Use these after you've added a farm, a field and a crop, and uploaded a document
 ## Security
 
 `.env` holds the Anthropic API key and is git-ignored. Never commit it or paste it into chat.
+
+## License
+
+MIT. See [LICENSE](LICENSE).

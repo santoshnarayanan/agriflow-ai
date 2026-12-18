@@ -1121,3 +1121,82 @@ The database runs in the Podman VM, and the Python code runs on the Mac and conn
 | Pattern analysis across rain, temperature and moisture | Planned | Not built |
 | Evaluation cases for readings and statistics | Built, 21 cases in baseline | `evals/cases.json` |
 | Voyage AI payment method | Open | Owner decision |
+
+---
+
+## 18. SDK and build data flow
+
+This section shows two flows. The first is how a request reaches Claude through the Anthropic SDK, and the only place that does so. The second is how the project is built, tested and run on a developer's machine.
+
+### 18.1 Anthropic SDK: one client, one path
+
+```mermaid
+%%{init: {'theme': 'default', 'flowchart': {'useMaxWidth': false, 'htmlLabels': true}, 'sequence': {'useMaxWidth': false}, 'er': {'useMaxWidth': false}, 'themeVariables': {'fontSize': '16px'}}}%%
+flowchart LR
+    SCREEN["React screen<br/>frontend/src/components"]
+    API["FastAPI route<br/>api/routes"]
+    SVC["Service<br/>chat, agent, recommendation, documents"]
+    CLIENT["claude/client.py<br/>the only app module that imports the SDK"]
+    SDK["Anthropic SDK<br/>Anthropic() built once"]
+    MOCK["claude/mock.py<br/>when AGRIFLOW_MOCK_CLAUDE is true"]
+    API_CLOUD[("Anthropic API")]
+    LOG["log_usage: tokens, cache use, cost"]
+    ERR["Errors: 503 unavailable, 502 unusable reply"]
+
+    SCREEN --> API --> SVC --> CLIENT
+    CLIENT -->|"mock mode"| MOCK
+    CLIENT -->|"live mode"| SDK --> API_CLOUD
+    CLIENT --> LOG
+    SDK -. "connection or status error" .-> ERR
+    ERR -.-> SCREEN
+
+    classDef claude fill:#ede7f6,stroke:#5e35b1,color:#000
+    class CLIENT,SDK,API_CLOUD claude
+```
+
+| Step | Where | Rule |
+|---|---|---|
+| The SDK client is created once | `get_client()` in `claude/client.py` | No app code creates an Anthropic client; tests import only its error types |
+| Model and limits come from config | `agriflow.config` | No model names or token limits in feature code |
+| Every call logs its usage | `log_usage` | Tokens, cache reads and writes, and estimated cost |
+| Mock mode replaces the SDK | `claude/mock.py` | Tests and offline work spend nothing |
+| Failures become safe messages | `ModelUnavailableError`, `ModelReplyError` | The user never sees a stack trace or the key |
+
+### 18.2 Build and run: from clone to running app
+
+```mermaid
+%%{init: {'theme': 'default', 'flowchart': {'useMaxWidth': false, 'htmlLabels': true}, 'sequence': {'useMaxWidth': false}, 'er': {'useMaxWidth': false}, 'themeVariables': {'fontSize': '16px'}}}%%
+flowchart TB
+    ENV[".env<br/>API keys, never committed"]
+    VENV["python -m venv .venv<br/>pip install -e '.[dev]'"]
+    DB[("PostgreSQL 18 with TimescaleDB and pgvector<br/>port 5433, container agriflow-db")]
+    MIG["alembic upgrade head<br/>creates the tables"]
+    SEED["seed_readings.py, load_fixtures.py<br/>optional sample data"]
+    TEST["pytest: no credits, mock mode"]
+    LINT["ruff check ."]
+    API["uvicorn agriflow.api.main:app<br/>port 8000"]
+    NPM["npm install and npm run build<br/>frontend/dist"]
+    VITE["npm run dev<br/>port 5173, proxies API routes to 8000"]
+    GATE["python -m evals --live --gate<br/>spends credits, before a merge"]
+
+    ENV --> VENV
+    VENV --> MIG
+    DB --> MIG
+    MIG --> SEED
+    VENV --> TEST
+    VENV --> LINT
+    MIG --> API
+    ENV --> API
+    NPM --> VITE
+    API --> VITE
+    API --> GATE
+```
+
+| Command | What it proves | Costs credits |
+|---|---|---|
+| `pytest` | The code and the mock paths work | No |
+| `ruff check .` | Style and common mistakes | No |
+| `npm run build` | The React app compiles | No |
+| `python -m evals --live --gate` | No passing case has regressed | Yes |
+
+The database runs in Podman and is never part of the Git repository. The `.env` file holds the keys and is ignored by Git. Generated folders such as `.venv`, `frontend/node_modules`, `frontend/dist`, `batch_runs` and `evals/results` are not committed.
