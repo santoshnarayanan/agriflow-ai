@@ -144,3 +144,109 @@ export async function streamChat(
   const tail = decoder.decode();
   if (tail) onChunk(tail);
 }
+
+// Phase 10 readings. Every series carries a `sources` list; "simulated" means no real sensor data.
+export type DailyValue = { date: string; value: number };
+
+export type SoilSummary = {
+  field_id: string;
+  depth_cm: number;
+  days: number;
+  count: number;
+  note?: string;
+  sources?: string[];
+  latest?: { observed_at: string; moisture_pct: number };
+  min_pct?: number;
+  max_pct?: number;
+  mean_pct?: number;
+};
+
+export type SoilDay = {
+  day: string;
+  mean_pct: number;
+  min_pct: number;
+  max_pct: number;
+  readings: number;
+};
+
+export type SoilDaily = {
+  field_id: string;
+  depth_cm: number;
+  days: number;
+  count: number;
+  note?: string;
+  daily: SoilDay[];
+};
+
+export type SoilForecast = {
+  field_id: string;
+  depth_cm: number;
+  hours: number;
+  note?: string;
+  model?: string;
+  sources?: string[];
+  last_observed_at?: string;
+  forecast?: { at: string; moisture_pct: number }[];
+  reliability_check_7_days?: {
+    naive_mae_pct: number;
+    model_mae_pct: number;
+    model_beats_naive: boolean;
+    note: string;
+  };
+};
+
+export type Scorecard = {
+  field_id: string;
+  holdout_hours: number;
+  naive_mae_pct: number;
+  model_mae_pct: number;
+  model_beats_naive: boolean;
+  improvement_pct: number;
+  note: string;
+};
+
+export type Irrigation = {
+  field_id: string;
+  days: number;
+  count: number;
+  note?: string;
+  sources?: string[];
+  total_applied_mm?: number;
+  events?: { observed_at: string; applied_mm: number }[];
+};
+
+export type WeatherSummary = {
+  farm_id: string;
+  days: number;
+  count: number;
+  note?: string;
+  sources?: string[];
+  total_rain_mm?: number;
+  min_temp_c?: number;
+  max_temp_c?: number;
+  daily_rain_mm?: DailyValue[];
+};
+
+export function getSoilSummary(fieldId: string, days: number): Promise<SoilSummary> {
+  return request<SoilSummary>(`/fields/${fieldId}/soil-moisture?days=${days}`);
+}
+
+export function getSoilDaily(fieldId: string, days: number): Promise<SoilDaily> {
+  return request<SoilDaily>(`/fields/${fieldId}/soil-moisture/daily?days=${days}`);
+}
+
+export function getSoilForecast(fieldId: string, hours: number): Promise<SoilForecast> {
+  return request<SoilForecast>(`/fields/${fieldId}/soil-moisture/forecast?hours=${hours}`);
+}
+
+export function getScorecard(fieldId: string, holdoutHours: number): Promise<Scorecard> {
+  return request<Scorecard>(`/fields/${fieldId}/soil-moisture/scorecard?holdout_hours=${holdoutHours}`);
+}
+
+export function getIrrigation(fieldId: string, days: number): Promise<Irrigation> {
+  return request<Irrigation>(`/fields/${fieldId}/irrigation?days=${days}`);
+}
+
+export function getWeather(farmId: string, days: number): Promise<WeatherSummary> {
+  return request<WeatherSummary>(`/farms/${farmId}/weather?days=${days}`);
+}

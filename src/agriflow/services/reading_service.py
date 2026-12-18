@@ -193,7 +193,7 @@ class ReadingService:
                 "model_mae_pct": round(result.seasonal_mae, 2),
                 "model_beats_naive": result.beats_naive,
                 "note": (
-                    "Measured on the last 7 days of stored readings. Forecasts can be wrong "
+                    "Checked on the last 7 days of stored readings. Forecasts can be wrong "
                     "after rain; treat them as an estimate."
                 ),
             },
