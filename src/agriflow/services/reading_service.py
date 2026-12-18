@@ -137,6 +137,32 @@ class ReadingService:
             "daily_rain_mm": _daily(rows, lambda r: r.rain_mm, sum),
         }
 
+    def soil_moisture_daily(self, field_id: UUID, days: int = 30) -> dict:
+        """Daily mean, min and max from the soil_moisture_daily continuous aggregate.
+
+        TimescaleDB refreshes the aggregate hourly, so the most recent hour may be missing.
+        """
+        self._fields.get(field_id)
+        since = self._since(days)
+        rows = self._readings.soil_daily_since(field_id, since, DEFAULT_DEPTH_CM)
+        base = {"field_id": str(field_id), "depth_cm": DEFAULT_DEPTH_CM, "days": days}
+        if not rows:
+            return {**base, "count": 0, "note": "No daily soil moisture in this period."}
+        return {
+            **base,
+            "count": len(rows),
+            "daily": [
+                {
+                    "day": r["day"].date().isoformat(),
+                    "mean_pct": round(float(r["mean_pct"]), 1),
+                    "min_pct": round(float(r["min_pct"]), 1),
+                    "max_pct": round(float(r["max_pct"]), 1),
+                    "readings": int(r["readings"]),
+                }
+                for r in rows
+            ],
+        }
+
     def soil_moisture_forecast(self, field_id: UUID, hours: int = 24) -> dict:
         """Forecast the next `hours` of soil moisture, with the backtest that says how far to trust it."""
         if not 1 <= hours <= MAX_FORECAST_HOURS:

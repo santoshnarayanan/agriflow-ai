@@ -27,6 +27,13 @@ def soil_temperature(
     return service.soil_temperature_summary(field_id, days)
 
 
+@router.get("/fields/{field_id}/soil-moisture/daily")
+def soil_moisture_daily(
+    field_id: UUID, service: ReadingServiceDep, days: int = Query(30, ge=1, le=30)
+) -> dict:
+    return service.soil_moisture_daily(field_id, days)
+
+
 @router.get("/fields/{field_id}/soil-moisture/forecast")
 def soil_moisture_forecast(
     field_id: UUID, service: ReadingServiceDep, hours: int = Query(24, ge=1, le=72)

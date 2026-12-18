@@ -6,6 +6,8 @@ The service reads the clock, so the simulated history is built to end at the cur
 from datetime import UTC, datetime, timedelta
 from uuid import uuid4
 
+from sqlalchemy import text
+
 from agriflow.domain.farm import Farm
 from agriflow.domain.field import Field
 from agriflow.forecasting.simulate import (
@@ -90,3 +92,24 @@ def test_unknown_field_and_bad_query_are_rejected(client):
     assert client.get(f"/fields/{uuid4()}/soil-moisture").status_code == 404
     assert client.get(f"/fields/{uuid4()}/soil-moisture?days=0").status_code == 422
     assert client.get(f"/fields/{uuid4()}/soil-moisture/forecast?hours=73").status_code == 422
+
+
+def test_daily_endpoint_reads_the_aggregate(client, session, engine, daily_view):
+    _, field = _seed_history(session)
+    with engine.connect().execution_options(isolation_level="AUTOCOMMIT") as conn:
+        conn.execute(text("CALL refresh_continuous_aggregate('soil_moisture_daily', NULL, NULL)"))
+
+    body = client.get(f"/fields/{field.id}/soil-moisture/daily?days=30").json()
+    assert body["count"] > 0
+    for day in body["daily"]:
+        assert day["min_pct"] <= day["mean_pct"] <= day["max_pct"]
+        assert 1 <= day["readings"] <= 24  # the first and last days are partial
+    assert [d["day"] for d in body["daily"]] == sorted(d["day"] for d in body["daily"])
+
+
+def test_daily_endpoint_for_field_without_readings_says_so(client, session, daily_view):
+    farm = FarmRepository(session).add(Farm(name="Quiet farm"))
+    field = FieldRepository(session).add(Field(farm_id=farm.id, name="Empty", area_ha=1.0))
+    body = client.get(f"/fields/{field.id}/soil-moisture/daily?days=30").json()
+    assert body["count"] == 0
+    assert "No daily soil moisture" in body["note"]

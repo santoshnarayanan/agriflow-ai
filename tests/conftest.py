@@ -12,6 +12,11 @@ from sqlalchemy.orm import Session, sessionmaker
 from agriflow.api.deps import db_session
 from agriflow.api.main import create_app
 from agriflow.db import models  # noqa: F401  (registers tables)
+from agriflow.db.aggregates import (
+    ADD_SOIL_MOISTURE_DAILY_POLICY_SQL,
+    CREATE_SOIL_MOISTURE_DAILY_SQL,
+    DROP_SOIL_MOISTURE_DAILY_SQL,
+)
 from agriflow.db.base import Base
 
 TEST_DATABASE_URL = os.getenv(
@@ -78,3 +83,20 @@ def client(session: Session):
     app.dependency_overrides.clear()
 
 
+@pytest.fixture()
+def daily_view(session, engine):
+    """Create the soil_moisture_daily continuous aggregate for one test, then drop it.
+
+    Continuous aggregates cannot be created or refreshed inside a transaction block, so these
+    statements run on an autocommit connection. The view is dropped after the test so that
+    Base.metadata.drop_all (used by the engine fixture) can still drop soil_moisture_readings.
+    The test session is rolled back first: an open transaction holds a lock on the view.
+    """
+    with engine.connect().execution_options(isolation_level="AUTOCOMMIT") as conn:
+        conn.execute(text(DROP_SOIL_MOISTURE_DAILY_SQL))
+        conn.execute(text(CREATE_SOIL_MOISTURE_DAILY_SQL))
+        conn.execute(text(ADD_SOIL_MOISTURE_DAILY_POLICY_SQL))
+    yield
+    session.rollback()
+    with engine.connect().execution_options(isolation_level="AUTOCOMMIT") as conn:
+        conn.execute(text(DROP_SOIL_MOISTURE_DAILY_SQL))
