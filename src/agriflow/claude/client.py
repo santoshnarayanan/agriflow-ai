@@ -28,6 +28,10 @@ ModelT = TypeVar("ModelT", bound=BaseModel)
 class ModelReplyError(Exception):
     """Claude's reply was unusable (cut off or in the wrong shape). Safe to show the user."""
 
+
+class ModelUnavailableError(Exception):
+    """Claude could not be reached or refused the request. Safe to show the user; retry later."""
+
 UNAVAILABLE_MESSAGE = "\n\n[The assistant is unavailable right now. Please try again shortly.]"
 
 # USD per 1M tokens (Anthropic first-party list prices). Check the pricing page if these change.
@@ -161,15 +165,22 @@ def parse_structured(
         return mock_structured(output_format)
 
     # Structured answers have a fixed shape and a clear task: thinking off, low effort.
-    response = get_client().messages.parse(
-        model=model,
-        max_tokens=settings.max_structured_tokens,
-        thinking={"type": "disabled"},
-        output_config={"effort": "low"},
-        system=system,
-        messages=messages,
-        output_format=output_format,
-    )
+    try:
+        response = get_client().messages.parse(
+            model=model,
+            max_tokens=settings.max_structured_tokens,
+            thinking={"type": "disabled"},
+            output_config={"effort": "low"},
+            system=system,
+            messages=messages,
+            output_format=output_format,
+        )
+    except (APIConnectionError, APIStatusError) as exc:
+        # Log the error type only, never the request or the key. The user gets a safe message.
+        log.warning("Claude structured call failed: %s", type(exc).__name__)
+        raise ModelUnavailableError(
+            "The assistant is unavailable right now. Please try again shortly."
+        ) from exc
     log_usage(model, response.usage)
     if response.stop_reason == "max_tokens":
         # A cut-off JSON reply cannot be trusted, so fail clearly instead of guessing.
