@@ -179,6 +179,7 @@ flowchart TB
     domain[domain<br/>pure models]
     claude[claude<br/>the only Anthropic client]
     config[config<br/>settings]
+    batch[batch<br/>nightly job: submit and collect]
 
     api --> services
     api --> repositories
@@ -198,6 +199,10 @@ flowchart TB
     documents -->|errors| services
     repositories --> db
     repositories --> domain
+    batch --> services
+    batch --> claude
+    batch --> db
+    batch --> config
     db --> config
     claude --> config
 
@@ -237,7 +242,7 @@ Every answer is written by Claude, but the material Claude works from depends on
 | Screen | General knowledge | Farm data | Documents | Citations |
 |---|---|---|---|---|
 | Chat | Yes, most of the answer | Only if a farm is selected, as text | No | None |
-| Fields (recommendation) | Yes | Yes, as text for one field | No | None |
+| Fields (recommendation) | Yes | Yes, as text for one field. The saved batch answer is read from the database and calls no Claude | No | None |
 | Assistant | Yes | Yes, through tools | Yes, through retrieval, when it searches the knowledge base | Document and page, from the search |
 | Soil report | Only for interpretation | No | Yes, the whole PDF, direct input | Page numbers from the PDF text layer |
 | Photo check | Yes, for identifying the problem | Field name and crops, as text | No | None |
@@ -841,6 +846,7 @@ flowchart LR
         AG["POST /agent/ask"]
         CH["POST /chat/stream"]
         RC["POST /fields/id/recommendation"]
+        BA["GET /fields/id/batch-answer (no Claude call)"]
         RDR["GET readings routes: soil moisture, daily, forecast, scorecard, irrigation, weather"]
     end
 
@@ -850,6 +856,7 @@ flowchart LR
         RS["ReadingService summaries and forecast"]
         TE["ToolExecutor validates tool input"]
         RECS["RecommendationService"]
+        BAS["BatchAnswerService: newest saved answer and stale flag"]
     end
 
     subgraph Pure["Pure Python, no Claude"]
@@ -875,6 +882,9 @@ flowchart LR
     AS --> AG
     CS --> CH
     FS --> RC
+    FS --> BA
+    BA --> BAS
+    BAS --> FR
     RDS --> RDR
     RDR --> RS
     AG --> FA
@@ -897,7 +907,7 @@ flowchart LR
 
     classDef built fill:#c8e6c9,stroke:#2e7d32,color:#000
     classDef external fill:#e3f2fd,stroke:#1565c0,color:#000
-    class AS,CS,FS,RDS,AG,CH,RC,RDR,FA,CSV,RS,TE,RECS,FC,SIM,IMP,RR,FR,HT,AGG,CM built
+    class AS,CS,FS,RDS,AG,CH,RC,BA,BAS,RDR,FA,CSV,RS,TE,RECS,FC,SIM,IMP,RR,FR,HT,AGG,CM built
     class ANT external
 ```
 
