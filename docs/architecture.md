@@ -714,6 +714,8 @@ flowchart TB
 | Log the cost at half price | Our code, in `log_usage` with the batch discount |
 | Store the answer, its cost and the text sent | Our code, in `batch_answers` |
 
+**How you know it has ended.** Claude does not notify you. `collect` prints `status: in_progress` until the batch ends. Run it again, or check the Batches page in the Console. Running `collect` while the batch is still running changes nothing.
+
 **Verified live (before Phase 9.5):** a one-field batch was submitted, ended, and saved a valid recommendation. Confirm the batch charge on the Console Usage page.
 
 Section 14.4 describes where the answers are stored now.
@@ -757,6 +759,8 @@ flowchart TB
 | `summary`, `urgency`, `confidence`, `actions`, `data_gaps` | The answer, when saved |
 | `error` | The reason, when failed |
 | `input_tokens`, `output_tokens`, `cache_read_tokens`, `cache_write_tokens`, `cost_usd` | Usage and cost at batch price, for checking against the Console bill |
+
+**When it appears.** The Fields screen requests the newest saved answer for each field when it loads, after you choose a farm. Pressing **Get recommendation** makes a separate live call and does not change the saved answer.
 
 **Stale flag.** The screen shows the newest saved answer for a field. It is marked stale when the field's current text (name, area, soil, crops and dates) differs from `field_context`. The field has no timestamp of its own, so comparing the text is the check: it changes exactly when Claude would be sent something different.
 
