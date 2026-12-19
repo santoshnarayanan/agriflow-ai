@@ -1,6 +1,6 @@
 # AGRIFLOW-AI Architecture
 
-> Living document. Updated at the end of every phase. Last updated: **Phase 10 (done, with simulated data)**, checked against `main` on 18 December 2026.
+> Living document. Updated at the end of every phase. Last updated: **Phase 9.5 (batch answers in the database, done)**, updated on 19 December 2026 after Phase 10 (done, with simulated data).
 > Legend: green = built, grey dashed = planned.
 
 ## 1. What the system does
@@ -50,6 +50,7 @@ Built so far: the database, the domain, the repositories, the services, the API,
 erDiagram
     FARM ||--o{ FIELD : has
     FIELD ||--o{ CROP : grows
+    FIELD ||--o{ BATCH_ANSWER : answered_in_batch
 
     FARM {
         uuid id PK
@@ -71,6 +72,16 @@ erDiagram
         string variety
         date sown_on
         date harvested_on
+    }
+    BATCH_ANSWER {
+        uuid id PK
+        uuid field_id FK
+        string batch_id
+        string status
+        text field_context
+        text summary
+        jsonb actions
+        float cost_usd
     }
 ```
 
@@ -237,7 +248,7 @@ Two things to keep in mind:
 
 ### 10.1 Field recommendation (Fields screen)
 
-Claude is called once, and its reply must match the `FieldRecommendation` format.
+Claude is called once, and its reply must match the `FieldRecommendation` format. The screen also shows the newest saved nightly-batch answer for the field (section 14.4). That read calls no Claude.
 
 ```mermaid
 %%{init: {'theme': 'default', 'flowchart': {'useMaxWidth': false, 'htmlLabels': true}, 'sequence': {'useMaxWidth': false}, 'er': {'useMaxWidth': false}, 'themeVariables': {'fontSize': '16px'}}}%%
@@ -551,7 +562,8 @@ Where each part of the Claude tooling and the RAG pipeline lives. Links are rela
 | Soil report | [services/soil_report_service.py](../src/agriflow/services/soil_report_service.py) | Whole PDF sent to Claude, answer with page citations |
 | Upload checks | [documents/validation.py](../src/agriflow/documents/validation.py), [documents/schemas.py](../src/agriflow/documents/schemas.py) | Checks by file content, and the diagnosis and report shapes |
 | Routes | [api/routes/chat.py](../src/agriflow/api/routes/chat.py), [api/routes/agent.py](../src/agriflow/api/routes/agent.py), [api/routes/documents.py](../src/agriflow/api/routes/documents.py) | HTTP endpoints for chat, assistant, recommendations, photo and soil report |
-| Nightly batch | [batch/recommendations.py](../src/agriflow/batch/recommendations.py), [batch/__main__.py](../src/agriflow/batch/__main__.py) | Builds one request per field, submits the batch, collects and checks the results |
+| Nightly batch | [batch/recommendations.py](../src/agriflow/batch/recommendations.py), [batch/__main__.py](../src/agriflow/batch/__main__.py) | Builds one request per field, submits the batch, records each answer in `batch_answers` |
+| Batch answers | [services/batch_answer_service.py](../src/agriflow/services/batch_answer_service.py), [repositories/batch_answer_repository.py](../src/agriflow/repositories/batch_answer_repository.py), [domain/batch_answer.py](../src/agriflow/domain/batch_answer.py) | Stores each answer with the text sent and the cost; serves the latest one per field with a stale flag |
 | Token counting | [claude/client.py](../src/agriflow/claude/client.py) (`count_input_tokens`) | Counts input tokens without a reply |
 | Photo preparation | [documents/validation.py](../src/agriflow/documents/validation.py) (`prepare_image`) | Shrinks large photos before sending |
 | Project rules | [CLAUDE.md](../CLAUDE.md), [.claude/skills/claude-feature/SKILL.md](../.claude/skills/claude-feature/SKILL.md) | Rules for Claude Code, and the skill for adding Claude features |
@@ -669,15 +681,16 @@ flowchart TB
     fields --> build[One request per field<br/>custom_id is the field id<br/>output format: the recommendation schema]
     build --> submit{{Claude Message Batches API<br/>half the normal price}}
     submit --> remember[Remember the batch id<br/>batch_runs/last_batch.json]
+    submit --> pending[One pending row per field<br/>batch_answers, with the text sent]
 
     later([Later: python -m agriflow.batch collect]) --> status{Ended?}
     remember --> later
     status -->|no| wait[Report progress, try again later]
     status -->|yes| results[Read the results<br/>matched by field id]
     results --> check{Matches the recommendation format?}
-    check -->|yes| save[Save the recommendation<br/>batch_runs/batch id/field id.json]
-    check -->|no| record[Record the error, do not save]
-    results --> cost[Log the cost with the batch discount]
+    check -->|yes| save[Finish the row as saved<br/>batch_answers]
+    check -->|no| record[Finish the row as failed<br/>with the error]
+    results --> cost[Log the cost, and store tokens and cost on the row]
 
     classDef claude fill:#ede7f6,stroke:#5e35b1,color:#000
     classDef ok fill:#c8e6c9,stroke:#2e7d32,color:#000
@@ -694,10 +707,57 @@ flowchart TB
 | Match each result to its field | Our code, by `custom_id` |
 | Check each result against the schema | Our code |
 | Log the cost at half price | Our code, in `log_usage` with the batch discount |
+| Store the answer, its cost and the text sent | Our code, in `batch_answers` |
 
-**Verified live:** a one-field batch was submitted, ended, and saved a valid recommendation. Confirm the batch charge on the Console Usage page.
+**Verified live (before Phase 9.5):** a one-field batch was submitted, ended, and saved a valid recommendation. Confirm the batch charge on the Console Usage page.
+
+Section 14.4 describes where the answers are stored now.
 
 ---
+
+### 14.4 Batch answers in the database (Phase 9.5)
+
+Each field's answer from the nightly batch is one row in `batch_answers`. A row is written as `pending` when the batch is submitted, with the exact text sent to Claude. It becomes `saved` (with the answer, tokens and cost) or `failed` (with the reason) when `collect` reads the result. The database is the only copy; the batch writes no per-field files.
+
+```mermaid
+%%{init: {'theme': 'default', 'flowchart': {'useMaxWidth': false, 'htmlLabels': true}, 'sequence': {'useMaxWidth': false}, 'er': {'useMaxWidth': false}, 'themeVariables': {'fontSize': '16px'}}}%%
+flowchart TB
+    subgraph batch[Nightly batch]
+        sub[submit] --> pend[(batch_answers<br/>status pending)]
+        col[collect] --> fin[(batch_answers<br/>status saved or failed)]
+    end
+    subgraph read[Fields screen]
+        screen[Fields screen] -->|GET batch-answer| route2[API route]
+        route2 --> svc2[BatchAnswerService]
+        svc2 --> repo2[BatchAnswerRepository]
+        repo2 -->|newest saved row| fin
+        svc2 --> ctx[Field details now<br/>RecommendationService]
+        ctx --> stale{Same text as<br/>when it was sent?}
+        stale -->|yes| fresh[Show as current]
+        stale -->|no| changed[Show with the changed flag]
+    end
+    pend --> fin
+
+    classDef store fill:#e6f1fb,stroke:#185fa5,color:#000
+    class pend,fin store
+```
+
+| Column | Meaning |
+|---|---|
+| `field_id`, `batch_id` | The field and the batch. One row per pair. |
+| `status` | `pending`, `saved` or `failed` |
+| `submitted_at`, `saved_at` | When the batch was sent, and when the result was stored |
+| `model` | The model the batch used |
+| `field_context` | The exact text sent for this field, so the answer can be traced to its input |
+| `summary`, `urgency`, `confidence`, `actions`, `data_gaps` | The answer, when saved |
+| `error` | The reason, when failed |
+| `input_tokens`, `output_tokens`, `cache_read_tokens`, `cache_write_tokens`, `cost_usd` | Usage and cost at batch price, for checking against the Console bill |
+
+**Stale flag.** The screen shows the newest saved answer for a field. It is marked stale when the field's current text (name, area, soil, crops and dates) differs from `field_context`. The field has no timestamp of its own, so comparing the text is the check: it changes exactly when Claude would be sent something different.
+
+**Only the newest saved answer is served.** Pending and failed rows are never shown. The live button still makes a fresh call and shows that answer separately.
+
+**Collecting twice does nothing.** When every row is already finished, `collect` reports that the batch was already collected and saves nothing.
 
 ## 15. Key decisions
 
@@ -708,6 +768,7 @@ flowchart TB
 | Schema changes | Alembic migrations | Phase 2 in `docs/phases.md` |
 | Frontend | React + TypeScript + Vite | Minimal chat from Phase 5, screens through Phase 10; full UI and login in Phase 18 (`docs/phases.md`) |
 | Default model | Haiku 5.5 at runtime, Sonnet 5.5 for orchestration | `CLAUDE.md` |
+| Batch answers | In the database (`batch_answers`), not in files; the database is the only copy | Phase 9.5 in `docs/phases.md`, section 14.4 |
 
 ---
 

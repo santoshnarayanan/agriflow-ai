@@ -8,11 +8,13 @@ from sqlalchemy.orm import Session
 
 from agriflow.agents.tools import ToolExecutor
 from agriflow.db.session import get_session
+from agriflow.repositories.batch_answer_repository import BatchAnswerRepository
 from agriflow.repositories.crop_repository import CropRepository
 from agriflow.repositories.farm_repository import FarmRepository
 from agriflow.repositories.field_repository import FieldRepository
 from agriflow.repositories.knowledge_repository import KnowledgeRepository
 from agriflow.repositories.reading_repository import ReadingRepository
+from agriflow.services.batch_answer_service import BatchAnswerService
 from agriflow.services.chat_service import ChatService
 from agriflow.services.crop_service import CropService
 from agriflow.services.diagnosis_service import DiagnosisService
@@ -87,6 +89,16 @@ AgentDep = Annotated[ToolExecutor, Depends(tool_executor)]
 KnowledgeDep = Annotated[KnowledgeService, Depends(knowledge_service)]
 DiagnosisDep = Annotated[DiagnosisService, Depends(diagnosis_service)]
 RecommendationDep = Annotated[RecommendationService, Depends(recommendation_service)]
+
+
+def batch_answer_service(
+    session: Annotated[Session, Depends(db_session)],
+    recommendations: Annotated[RecommendationService, Depends(recommendation_service)],
+) -> BatchAnswerService:
+    return BatchAnswerService(BatchAnswerRepository(session), recommendations)
+
+
+BatchAnswerDep = Annotated[BatchAnswerService, Depends(batch_answer_service)]
 FarmServiceDep = Annotated[FarmService, Depends(farm_service)]
 ChatServiceDep = Annotated[ChatService, Depends(chat_service)]
 FieldServiceDep = Annotated[FieldService, Depends(field_service)]

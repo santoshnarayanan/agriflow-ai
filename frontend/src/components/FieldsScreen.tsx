@@ -1,9 +1,11 @@
 import { type FormEvent, useEffect, useState } from "react";
 import {
+  type BatchAnswer,
   type Farm,
   type Field,
   type FieldRecommendation,
   createField,
+  getBatchAnswer,
   getRecommendation,
   listFarms,
   listFields,
@@ -15,6 +17,7 @@ export function FieldsScreen() {
   const [farmId, setFarmId] = useState("");
   const [fields, setFields] = useState<Field[]>([]);
   const [recommendations, setRecommendations] = useState<Record<string, FieldRecommendation>>({});
+  const [batchAnswers, setBatchAnswers] = useState<Record<string, BatchAnswer | null>>({});
   const [busyField, setBusyField] = useState<string | null>(null);
   const [name, setName] = useState("");
   const [area, setArea] = useState("");
@@ -30,11 +33,27 @@ export function FieldsScreen() {
   useEffect(() => {
     setFields([]);
     setRecommendations({});
+    setBatchAnswers({});
     if (!farmId) return;
     listFields(farmId)
       .then(setFields)
       .catch((err: Error) => setError(err.message));
   }, [farmId]);
+
+  // The saved batch answer for each field, shown beside the live button. Nothing is sent to Claude.
+  useEffect(() => {
+    let cancelled = false;
+    Promise.all(fields.map(async (field) => [field.id, await getBatchAnswer(field.id)] as const))
+      .then((pairs) => {
+        if (!cancelled) setBatchAnswers(Object.fromEntries(pairs));
+      })
+      .catch((err: Error) => {
+        if (!cancelled) setError(err.message);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [fields]);
 
   async function addField(event: FormEvent) {
     event.preventDefault();
@@ -109,6 +128,7 @@ export function FieldsScreen() {
 
           {fields.map((field) => {
             const result = recommendations[field.id];
+            const batch = batchAnswers[field.id];
             return (
               <article key={field.id} className="card">
                 <div className="card-row">
@@ -127,8 +147,31 @@ export function FieldsScreen() {
                   </button>
                 </div>
 
+                {batch && (
+                  <div className="result">
+                    <p className="muted">
+                      Saved batch answer, {new Date(batch.saved_at).toLocaleDateString()}
+                    </p>
+                    {batch.stale && (
+                      <p className="badges">
+                        <span className="badge badge-medium">
+                          Changed since this batch. Get a fresh answer for the field as it is now.
+                        </span>
+                      </p>
+                    )}
+                    <p className="summary">{batch.summary}</p>
+                    <div className="badges">
+                      <span className={`badge badge-${batch.urgency}`}>Urgency: {batch.urgency}</span>
+                      <Confidence level={batch.confidence} />
+                    </div>
+                    <ListBlock title="Actions" items={batch.actions} />
+                    <ListBlock title="Missing data" items={batch.data_gaps} />
+                  </div>
+                )}
+
                 {result && (
                   <div className="result">
+                    <p className="muted">Live answer, just now</p>
                     <p className="summary">{result.summary}</p>
                     <div className="badges">
                       <span className={`badge badge-${result.urgency}`}>Urgency: {result.urgency}</span>
