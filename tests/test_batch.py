@@ -3,7 +3,6 @@
 Batch calls are replaced by fakes, so nothing is sent to Claude. Database tests run against the
 Podman test database (agriflow_test)."""
 
-import json
 from datetime import UTC, datetime
 from types import SimpleNamespace
 from uuid import uuid4
@@ -23,13 +22,6 @@ from agriflow.services.batch_answer_service import BatchAnswerService
 from agriflow.services.crop_service import CropService
 from agriflow.services.field_service import FieldService
 from agriflow.services.recommendation_service import RecommendationService
-
-
-@pytest.fixture()
-def isolated_runs(tmp_path, monkeypatch):
-    monkeypatch.setattr(batch, "RUNS_DIR", tmp_path / "runs")
-    monkeypatch.setattr(batch, "LAST_BATCH_FILE", tmp_path / "runs" / "last_batch.json")
-    return tmp_path
 
 
 def _recommendations(session: Session) -> RecommendationService:
@@ -82,7 +74,7 @@ def test_each_field_becomes_one_request_with_the_structured_format():
     assert schema["additionalProperties"] is False
 
 
-def test_submit_records_one_pending_row_per_field_with_the_text_sent(isolated_runs, session, monkeypatch):
+def test_submit_records_one_pending_row_per_field_with_the_text_sent(session, monkeypatch):
     field = _field(session)
     service = _service(session)
     recs = _recommendations(session)
@@ -91,20 +83,17 @@ def test_submit_records_one_pending_row_per_field_with_the_text_sent(isolated_ru
     batch_id = batch.submit(recs, service, [field.id])
 
     assert batch_id == "msgbatch_test"
-    assert json.loads(batch.LAST_BATCH_FILE.read_text(encoding="utf-8"))["batch_id"] == "msgbatch_test"
     [row] = session.query(BatchAnswerRow).all()
     assert row.status == "pending"
     assert row.field_context == recs.field_context(field.id)
     assert row.model == settings.model
 
 
-def test_collect_saves_valid_answers_and_records_bad_ones(isolated_runs, session, monkeypatch):
+def test_collect_saves_valid_answers_and_records_bad_ones(session, monkeypatch):
     good, bad = _field(session, "Good"), _field(session, "Bad")
     service = _service(session)
     service.record_submission("b1", datetime.now(UTC), settings.model,
                               {good.id: "Field Good", bad.id: "Field Bad"})
-    batch.LAST_BATCH_FILE.parent.mkdir(parents=True)
-    batch.LAST_BATCH_FILE.write_text(json.dumps({"batch_id": "b1"}), encoding="utf-8")
     results = [
         _ok(good.id, GOOD),
         SimpleNamespace(custom_id=str(bad.id), result=SimpleNamespace(
@@ -128,15 +117,12 @@ def test_collect_saves_valid_answers_and_records_bad_ones(isolated_runs, session
     assert failed.status == "failed"
     assert failed.summary is None
     assert "did not match the format" in failed.error
-    assert not (batch.RUNS_DIR / "b1").exists()  # nothing is written beside the database
 
 
-def test_collect_stores_tokens_and_batch_price_per_field(isolated_runs, session, monkeypatch):
+def test_collect_stores_tokens_and_batch_price_per_field(session, monkeypatch):
     field = _field(session)
     service = _service(session)
     service.record_submission("b2", datetime.now(UTC), settings.model, {field.id: "Field"})
-    batch.LAST_BATCH_FILE.parent.mkdir(parents=True)
-    batch.LAST_BATCH_FILE.write_text(json.dumps({"batch_id": "b2"}), encoding="utf-8")
     usage = SimpleNamespace(input_tokens=1000, output_tokens=100)
     monkeypatch.setattr(batch, "batch_status", lambda _id: "ended")
     monkeypatch.setattr(batch, "batch_results", lambda _id: [_ok(field.id, GOOD, usage)])
@@ -153,12 +139,10 @@ def test_collect_stores_tokens_and_batch_price_per_field(isolated_runs, session,
     assert row.cost_usd == expected
 
 
-def test_collect_twice_does_not_save_twice(isolated_runs, session, monkeypatch):
+def test_collect_twice_does_not_save_twice(session, monkeypatch):
     field = _field(session)
     service = _service(session)
     service.record_submission("b3", datetime.now(UTC), settings.model, {field.id: "Field"})
-    batch.LAST_BATCH_FILE.parent.mkdir(parents=True)
-    batch.LAST_BATCH_FILE.write_text(json.dumps({"batch_id": "b3"}), encoding="utf-8")
     monkeypatch.setattr(batch, "batch_status", lambda _id: "ended")
     monkeypatch.setattr(batch, "batch_results", lambda _id: [_ok(field.id, GOOD)])
 
@@ -170,15 +154,29 @@ def test_collect_twice_does_not_save_twice(isolated_runs, session, monkeypatch):
     assert "already collected" in second["message"]
 
 
-def test_collect_reports_progress_while_the_batch_is_running(isolated_runs, session, monkeypatch):
-    batch.LAST_BATCH_FILE.parent.mkdir(parents=True)
-    batch.LAST_BATCH_FILE.write_text(json.dumps({"batch_id": "b4"}), encoding="utf-8")
+def test_collect_reports_progress_while_the_batch_is_running(session, monkeypatch):
+    field = _field(session)
+    _service(session).record_submission("b4", datetime.now(UTC), settings.model, {field.id: "Field"})
     monkeypatch.setattr(batch, "batch_status", lambda _id: "in_progress")
     summary = batch.collect(_service(session))
     assert summary["status"] == "in_progress"
     assert summary["saved"] == 0
 
 
-def test_collect_before_any_submit_is_a_clear_error(isolated_runs, session):
-    with pytest.raises(FileNotFoundError, match="No batch has been submitted"):
+def test_collect_before_any_submit_is_a_clear_error(session):
+    with pytest.raises(RuntimeError, match="No batch has been submitted"):
         batch.collect(_service(session))
+
+
+def test_submit_failing_to_record_names_the_batch_so_it_can_be_found(session, monkeypatch):
+    field = _field(session)
+    service = _service(session)
+    recs = _recommendations(session)
+    monkeypatch.setattr(batch, "submit_batch", lambda requests: "msgbatch_lost")
+
+    def fail(*args, **kwargs):
+        raise OSError("database went away")
+
+    monkeypatch.setattr(service, "record_submission", fail)
+    with pytest.raises(RuntimeError, match="msgbatch_lost"):
+        batch.submit(recs, service, [field.id])

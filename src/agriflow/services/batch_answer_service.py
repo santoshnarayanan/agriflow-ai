@@ -40,6 +40,10 @@ class BatchAnswerService:
             ]
         )
 
+    def latest_batch_id(self) -> str | None:
+        """The newest batch that was recorded at submit time, or None if none has been."""
+        return self._answers.latest_batch_id()
+
     def has_pending(self, batch_id: str) -> bool:
         return bool(self._answers.pending(batch_id))
 

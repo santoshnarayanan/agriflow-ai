@@ -685,7 +685,7 @@ flowchart TB
     trigger([Nightly run: python -m agriflow.batch submit]) --> fields[(Every field in the database)]
     fields --> build[One request per field<br/>custom_id is the field id<br/>output format: the recommendation schema]
     build --> submit{{Claude Message Batches API<br/>half the normal price}}
-    submit --> remember[Remember the batch id<br/>batch_runs/last_batch.json]
+    submit --> remember[Remember the batch id<br/>in batch_answers]
     submit --> pending[One pending row per field<br/>batch_answers, with the text sent]
 
     later([Later: python -m agriflow.batch collect]) --> status{Ended?}

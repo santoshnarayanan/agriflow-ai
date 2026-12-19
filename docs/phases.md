@@ -455,11 +455,12 @@ About a third less, with no change in results.
 Built:
 - Migration `a3f1c9e27d40`: table `batch_answers`, with a unique pair of field and batch, and an index on each. Applied and rolled back cleanly on the dev database.
 - `BatchAnswerRow` (`db/models.py`), `BatchAnswerRepository` (the only code that reads or writes the table), `BatchAnswerService` (records a submission and each result, and serves the newest saved answer), and the view model `BatchAnswerView` (`domain/batch_answer.py`).
-- Submit: one `pending` row per field, holding the exact text sent to Claude (`field_context`), written after the batch is accepted. `last_batch.json` still records the batch id.
+- Submit: one `pending` row per field, holding the exact text sent to Claude (`field_context`), written right after the batch is accepted. Phase 9.5 later removed `last_batch.json`: collect reads the newest batch id from this table (see the batch-id change below).
 - Collect: each result finishes its row as `saved` (with the answer, tokens and cost) or `failed` (with the reason). Collecting a batch twice saves nothing the second time.
 - Read route `GET /fields/{id}/batch-answer`: the newest saved answer, with a `stale` flag. It returns 404 when there is none. It calls no Claude.
 - Fields screen: the saved batch answer shows above the live answer, with its date. When the field changed since the batch, a notice says so and points to the live button.
 - Removed: `batch_runs/<batch id>/<field id>.json` and `usage.json`. Their contents are now columns on `batch_answers`.
+- Removed: `batch_runs/last_batch.json`. Collect reads the newest batch id from `batch_answers`. If the rows can't be saved after the batch is sent, the error names the batch id so it can be found in the Console.
 
 Verified:
 - `pytest`: 198 tests pass, including 7 new ones. The batch tests cover the request shape, submit recording, collect saving valid answers and recording bad ones, token and price storage, collecting twice, progress while running, and the clear error before any submit. The route tests cover 404, the saved answer, and the stale flag after a field change.
