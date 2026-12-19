@@ -26,6 +26,10 @@ class BatchAnswerRepository:
         )
         return list(self._session.scalars(stmt))
 
+    def latest_batch_id(self) -> str | None:
+        stmt = select(BatchAnswerRow.batch_id).order_by(BatchAnswerRow.submitted_at.desc()).limit(1)
+        return self._session.scalars(stmt).first()
+
     def pending_for_field(self, batch_id: str, field_id: UUID) -> BatchAnswerRow | None:
         stmt = select(BatchAnswerRow).where(
             BatchAnswerRow.batch_id == batch_id,

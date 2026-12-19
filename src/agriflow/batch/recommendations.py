@@ -2,13 +2,11 @@
 
 A batch costs about half the normal price, and it can take up to 24 hours. So the job is two
 steps: submit (once a night), then collect (later, after the batch has ended). Answers are saved
-in the batch_answers table, one row per field (Phase 9.5). The batch writes no files; the only
-file is last_batch.json, which records the batch id so collect knows which batch to read.
+in the batch_answers table, one row per field (Phase 9.5). Nothing is written to files: the
+batch id is in the table, and collect reads the newest one from there.
 """
 
-import json
 from datetime import UTC, datetime
-from pathlib import Path
 from typing import Any
 from uuid import UUID
 
@@ -24,9 +22,6 @@ from agriflow.claude.client import (
 from agriflow.config import settings
 from agriflow.services.batch_answer_service import BatchAnswerService
 from agriflow.services.recommendation_service import RecommendationService
-
-RUNS_DIR = Path(__file__).resolve().parents[3] / "batch_runs"
-LAST_BATCH_FILE = RUNS_DIR / "last_batch.json"
 
 
 def build_requests(system_prompt: str, contexts: dict[UUID, str]) -> list[dict[str, Any]]:
@@ -54,28 +49,29 @@ def build_requests(system_prompt: str, contexts: dict[UUID, str]) -> list[dict[s
 
 
 def submit(service: RecommendationService, answers: BatchAnswerService, field_ids: list[UUID]) -> str:
-    """Send the batch, remember its id, and record one pending row per field with the text sent."""
+    """Send the batch, then record one pending row per field with the text sent.
+
+    If the rows cannot be saved after the batch was accepted, the error names the batch id, so
+    the batch can still be found in the Console and its results read by hand.
+    """
     contexts = {field_id: service.field_context(field_id) for field_id in field_ids}
     submitted_at = datetime.now(UTC)
     batch_id = submit_batch(build_requests(service.system_prompt(), contexts))
-    RUNS_DIR.mkdir(exist_ok=True)
-    LAST_BATCH_FILE.write_text(
-        json.dumps(
-            {"batch_id": batch_id, "submitted_at": submitted_at.isoformat(timespec="seconds")},
-            indent=2,
-        ),
-        encoding="utf-8",
-    )
-    answers.record_submission(batch_id, submitted_at, settings.model, contexts)
+    try:
+        answers.record_submission(batch_id, submitted_at, settings.model, contexts)
+    except Exception as exc:
+        raise RuntimeError(
+            f"The batch {batch_id} was sent, but its rows could not be saved ({type(exc).__name__}). "
+            "Keep this id: it is in the Console Batches page."
+        ) from exc
     return batch_id
 
 
 def collect(answers: BatchAnswerService) -> dict[str, Any]:
-    """Read the last batch and save each answer. Returns a summary, or the status if it has not ended."""
-    if not LAST_BATCH_FILE.exists():
-        raise FileNotFoundError("No batch has been submitted yet. Run the submit step first.")
-    info = json.loads(LAST_BATCH_FILE.read_text(encoding="utf-8"))
-    batch_id = info["batch_id"]
+    """Read the newest batch and save each answer. Returns a summary, or the status if it has not ended."""
+    batch_id = answers.latest_batch_id()
+    if batch_id is None:
+        raise RuntimeError("No batch has been submitted yet. Run the submit step first.")
     status = batch_status(batch_id)
     if status != "ended":
         return {"batch_id": batch_id, "status": status, "saved": 0, "errors": [], "total_cost_usd": 0.0}
