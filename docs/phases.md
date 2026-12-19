@@ -15,6 +15,7 @@ flowchart TB
     subgraph claude[Claude features]
         p7[7 Vision and PDFs] --> p8[8 RAG with citations]
         p8 --> p9[9 Cost, caching and evals]
+        p9 --> p95[9.5 Batch answers in the database]
         p9 --> p11[11 MCP server]
         p11 --> p12[12 Multi-agent orchestrator]
         p12 --> p13[13 Feedback and adaptive ranking]
@@ -43,7 +44,7 @@ flowchart TB
     class p1,p2,p3,p4,p5,p6 done
     class p7 done
     class p8 done
-    class p9,p10 done
+    class p9,p95,p10 done
     class p11,p12,p13,p14,p15,p16,p17,p18,p19,p20,p21,p22 planned
 ```
 
@@ -60,6 +61,7 @@ flowchart TB
 | 7 | Vision and PDFs | Diagnose photos, read soil reports, cite the source | Done | feature/phase-7-vision-pdf |
 | 8 | RAG with citations | Answers grounded in a knowledge base, with sources | Done | feature/phase-8-rag |
 | 9 | Cost, caching and evals | Prompt caching, Batches, token budgets, an evaluation gate | Done (batch charge confirmed on the Console, 29 November 2026) | feature/phase-9-cost-evals |
+| 9.5 | Batch answers in the database | Nightly batch answers stored per field, with the newest shown on the Fields screen | Done | feature/phase-9-5-batch-results |
 | 10 | Time-series data and forecasting | TimescaleDB, sensor and weather tools, a forecasting baseline | Done (simulated data) | feature/phase-10-timeseries |
 | 11 | MCP server | Farm data available to Claude Desktop and other MCP clients | Planned | |
 | 12 | Multi-agent orchestrator | Soil, weather and disease agents under one coordinator | Planned | |
@@ -441,6 +443,35 @@ About a third less, with no change in results.
 **Resolved from the Phase 8 notes (built 30 November 2026)**
 - Token cost of the farm assistant: each tool or knowledge search adds a full round trip, so a question that searches an empty knowledge base costs more than a general answer would. Options: leave `search_knowledge` out of the tool list when no documents exist, limit searches to one per question, and use prompt caching for the stable instructions and tool list. Measure the cost per question in the evaluation set before and after.
 - Assistant answers when no document matches: test whether it answers from general knowledge and labels that clearly, instead of stopping at "the documents do not cover it".
+
+---
+
+## Phase 9.5: Batch answers in the database
+
+**Goal:** keep each nightly-batch answer in the database, one row per field per batch, and show the newest one on the Fields screen. This replaces the per-field JSON files that Phase 9 wrote to `batch_runs/`, so the database is the only copy.
+
+**Status (19 December 2026): done.** Built on `feature/phase-9-5-batch-results`, merged to `main` after the checks below. Nothing in the live recommendation changed.
+
+Built:
+- Migration `a3f1c9e27d40`: table `batch_answers`, with a unique pair of field and batch, and an index on each. Applied and rolled back cleanly on the dev database.
+- `BatchAnswerRow` (`db/models.py`), `BatchAnswerRepository` (the only code that reads or writes the table), `BatchAnswerService` (records a submission and each result, and serves the newest saved answer), and the view model `BatchAnswerView` (`domain/batch_answer.py`).
+- Submit: one `pending` row per field, holding the exact text sent to Claude (`field_context`), written after the batch is accepted. `last_batch.json` still records the batch id.
+- Collect: each result finishes its row as `saved` (with the answer, tokens and cost) or `failed` (with the reason). Collecting a batch twice saves nothing the second time.
+- Read route `GET /fields/{id}/batch-answer`: the newest saved answer, with a `stale` flag. It returns 404 when there is none. It calls no Claude.
+- Fields screen: the saved batch answer shows above the live answer, with its date. When the field changed since the batch, a notice says so and points to the live button.
+- Removed: `batch_runs/<batch id>/<field id>.json` and `usage.json`. Their contents are now columns on `batch_answers`.
+
+Verified:
+- `pytest`: 198 tests pass, including 7 new ones. The batch tests cover the request shape, submit recording, collect saving valid answers and recording bad ones, token and price storage, collecting twice, progress while running, and the clear error before any submit. The route tests cover 404, the saved answer, and the stale flag after a field change.
+- `ruff check .` passes. `npm run build` and the TypeScript check pass.
+- `alembic upgrade head`, `downgrade -1` and `upgrade head` run cleanly on the dev database.
+
+Open items:
+- A live batch has not been run since this change. Run `submit` and `collect` once on a small set of fields, then check the rows and the cost on the Console.
+- `alembic check` reports four TimescaleDB index differences (`*_observed_at_idx` on the reading tables). They predate this phase and come from TimescaleDB's own indexes, not from the batch table.
+- Temporal (Phase 21) is the likely home for the batch's waiting and retries. The table and screen would stay the same.
+
+**Done when:** a field's latest batch answer appears on the Fields screen with its date, and a changed field is flagged. Met in tests; the live round trip is still open.
 
 ---
 

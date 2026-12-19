@@ -2,12 +2,13 @@
 
 from uuid import UUID
 
-from fastapi import APIRouter
+from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel, ConfigDict, Field
 
 from agriflow.agents.farm_agent import FarmAgent
 from agriflow.agents.schemas import AgentAnswer, FieldRecommendation
-from agriflow.api.deps import AgentDep, RecommendationDep
+from agriflow.api.deps import AgentDep, BatchAnswerDep, RecommendationDep
+from agriflow.domain.batch_answer import BatchAnswerView
 
 router = APIRouter(tags=["agent"])
 
@@ -28,3 +29,11 @@ def ask(body: AskIn, executor: AgentDep) -> AgentAnswer:
 def recommend(field_id: UUID, service: RecommendationDep) -> FieldRecommendation:
     return service.for_field(field_id)
 
+
+@router.get("/fields/{field_id}/batch-answer", response_model=BatchAnswerView)
+def latest_batch_answer(field_id: UUID, service: BatchAnswerDep) -> BatchAnswerView:
+    """The newest saved nightly-batch answer for a field. Nothing is sent to Claude."""
+    view = service.latest_for_field(field_id)
+    if view is None:
+        raise HTTPException(status_code=404, detail="No saved batch answer for this field yet.")
+    return view

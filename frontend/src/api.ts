@@ -29,6 +29,22 @@ export type FieldRecommendation = {
   data_gaps: string[];
 };
 
+// The newest saved nightly-batch answer for a field (Phase 9.5). stale is true when the field's
+// details changed after the batch was sent.
+export type BatchAnswer = {
+  field_id: string;
+  batch_id: string;
+  saved_at: string;
+  model: string;
+  summary: string;
+  urgency: Level;
+  confidence: Level;
+  actions: string[];
+  data_gaps: string[];
+  cost_usd: number | null;
+  stale: boolean;
+};
+
 export type AgentAnswer = {
   text: string;
   tools_used: string[];
@@ -97,6 +113,14 @@ export function createField(
 
 export function getRecommendation(fieldId: string): Promise<FieldRecommendation> {
   return request<FieldRecommendation>(`/fields/${fieldId}/recommendation`, { method: "POST" });
+}
+
+// Returns null when no batch answer has been saved for the field yet (the backend sends 404).
+export async function getBatchAnswer(fieldId: string): Promise<BatchAnswer | null> {
+  const response = await fetch(`/fields/${fieldId}/batch-answer`);
+  if (response.status === 404) return null;
+  if (!response.ok) throw new Error(`Request failed (${response.status})`);
+  return response.json() as Promise<BatchAnswer>;
 }
 
 export function askAgent(question: string, farmId: string | null): Promise<AgentAnswer> {
