@@ -665,7 +665,9 @@ Carried forward (not blocking completion):
 
 **Goal:** long, retried jobs that survive restarts.
 
-**Work:** Temporal workflows for nightly risk scoring and the batch jobs from Phase 9. Retries with limits, timeouts, and a visible history of each run.
+**Work:** Temporal workflows for nightly risk scoring and the batch jobs from Phase 9.
+
+**Note from Phase 9.5 (revisit here):** the nightly batch waits up to a day, then collects and saves its answers. Today that waiting is a manual `collect` run, and a failed run is not retried. Temporal would make submit, wait, collect and save one durable workflow with retries. The `batch_answers` table and the Fields screen would stay the same. Decide here whether the batch is enough of a case for Temporal. Retries with limits, timeouts, and a visible history of each run.
 
 **Done when:** a job that fails midway resumes from the last step after a restart.
 
