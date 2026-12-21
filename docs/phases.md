@@ -63,7 +63,7 @@ flowchart TB
 | 9 | Cost, caching and evals | Prompt caching, Batches, token budgets, an evaluation gate | Done (batch charge confirmed on the Console, 29 November 2026) | feature/phase-9-cost-evals |
 | 9.5 | Batch answers in the database | Nightly batch answers stored per field, with the newest shown on the Fields screen | Done | feature/phase-9-5-batch-results |
 | 10 | Time-series data and forecasting | TimescaleDB, sensor and weather tools, a forecasting baseline | Done (simulated data) | feature/phase-10-timeseries |
-| 11 | MCP server | Farm data available to Claude Desktop and other MCP clients | Planned | |
+| 11 | MCP server | Farm data available to Claude Desktop and other MCP clients | Done (checked over stdio; not yet tried in Claude Desktop) | feature/phase-11-mcp |
 | 12 | Multi-agent orchestrator | Soil, weather and disease agents under one coordinator | Planned | |
 | 13 | Feedback and adaptive ranking | Learn from accept and reject decisions | Planned | |
 | 14 | Guardrails and approvals | Human sign-off for actions; prompt-injection and safety checks | Planned | |
@@ -525,13 +525,27 @@ Carried forward (not blocking completion):
 
 ## Phase 11: MCP server
 
-**Goal:** expose the farm data and tools through the Model Context Protocol, so Claude Desktop and other clients can use them.
+**Goal:** expose the farm data through the Model Context Protocol, so Claude Desktop and other clients can use it.
 
-**Claude features:** MCP tools and resources, client configuration, and the exam topic of tool design for MCP.
+**Status (21 December 2026): done on the branch, with one check still open.** The server runs over stdio, lists its four tools, and returns real data from the database. Not yet tried in Claude Desktop itself.
 
-**AI engineering concepts:** least-privilege tool scopes, clear tool descriptions, input validation on every tool, and an MCP inspector for testing.
+Built:
+- `src/agriflow/mcp_server/`: `tools.py` holds the tool functions. Each takes a database session and returns JSON-ready data, and they reuse the existing services, so the rules are not copied. `server.py` registers them with the MCP SDK. `__main__.py` starts the server: `python -m agriflow.mcp_server`.
+- Four read-only tools: `list_farms`, `list_fields(farm_id)`, `get_field(field_id)` (with crops), and `get_batch_answer(field_id)` (the saved nightly-batch answer, with its stale flag). Each is marked `readOnlyHint` and not destructive.
+- The tools never call Claude. The batch answer is read from the table, so using the server costs nothing.
+- Dependency: `mcp>=1.2,<2`. Version 2 of the SDK renamed the server class, and this code uses the version 1 API.
 
-**Done when:** Claude Desktop can list fields and answer a question using the MCP server, with read-only scope.
+Verified:
+- `pytest`: 204 tests pass, 5 of them new (the tools, the missing-record messages, the stale flag after a change, and the tool listing with its annotations).
+- `ruff check .` passes.
+- Over stdio: the server answered the handshake and `tools/list` with all four tools marked read-only, and `tools/call` returned the farm and a saved batch answer from the live database.
+
+Open items:
+- Not yet connected to Claude Desktop. The configuration is in the architecture doc, section 19. It needs the local paths of the project.
+- No resources or prompts yet. The plan lists them as an option, and the tools are enough for the first check.
+- The MCP inspector has not been run. It is the next check to do.
+
+**Done when:** Claude Desktop can list fields and answer a question using the MCP server, with read-only scope. Met over stdio; the Claude Desktop check is still open.
 
 ---
 
