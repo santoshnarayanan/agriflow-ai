@@ -84,10 +84,10 @@ def test_batch_answer_is_none_until_one_is_saved_then_stale_after_a_change(sessi
     assert tools.get_batch_answer(session, field.id)["stale"] is True
 
 
-def test_server_lists_four_read_only_tools():
+def test_server_lists_its_read_only_tools():
     listed = asyncio.run(mcp.list_tools())
     names = sorted(t.name for t in listed)
-    assert names == ["get_batch_answer", "get_field", "list_farms", "list_fields"]
+    assert names == ["get_batch_answer", "get_field", "get_weather_forecast", "list_farms", "list_fields"]
     for tool in listed:
         assert tool.annotations is not None
         assert tool.annotations.readOnlyHint is True

@@ -13,6 +13,10 @@ from agriflow.db.session import get_session_factory
 from agriflow.mcp_server import tools
 
 READ_ONLY = ToolAnnotations(readOnlyHint=True, destructiveHint=False, idempotentHint=True)
+# Reads from a public service outside this app, so it is marked as reaching the open world.
+EXTERNAL_READ = ToolAnnotations(
+    readOnlyHint=True, destructiveHint=False, idempotentHint=True, openWorldHint=True
+)
 
 mcp = FastMCP(
     "agriflow",
@@ -62,6 +66,16 @@ def get_batch_answer(field_id: UUID) -> dict[str, Any] | None:
     """
     with _session() as session:
         return tools.get_batch_answer(session, field_id)
+
+
+@mcp.tool(annotations=EXTERNAL_READ)
+def get_weather_forecast(latitude: float, longitude: float, days: int = 3) -> dict[str, Any]:
+    """Get the live weather for a place: now, and a daily outlook for up to 7 days.
+
+    Uses Open-Meteo, a public service, so it needs the latitude and longitude (decimal degrees).
+    Returns rain in millimetres and temperatures in degrees Celsius.
+    """
+    return tools.get_weather_forecast(latitude, longitude, days)
 
 
 def run() -> None:

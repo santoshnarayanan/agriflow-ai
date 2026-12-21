@@ -532,13 +532,15 @@ Carried forward (not blocking completion):
 Built:
 - `src/agriflow/mcp_server/`: `tools.py` holds the tool functions. Each takes a database session and returns JSON-ready data, and they reuse the existing services, so the rules are not copied. `server.py` registers them with the MCP SDK. `__main__.py` starts the server: `python -m agriflow.mcp_server`.
 - Four read-only tools: `list_farms`, `list_fields(farm_id)`, `get_field(field_id)` (with crops), and `get_batch_answer(field_id)` (the saved nightly-batch answer, with its stale flag). Each is marked `readOnlyHint` and not destructive.
+- A fifth tool, `get_weather_forecast(latitude, longitude, days)`, reads live weather from Open-Meteo (`src/agriflow/weather/open_meteo.py`). It is marked `openWorldHint`, because it reaches a public service. Open-Meteo needs no key. Inputs are checked before the call, the call has a 10-second timeout, and any failure becomes one clear message. Attribution (CC BY 4.0) is included in each result.
 - The tools never call Claude. The batch answer is read from the table, so using the server costs nothing.
+- The weather tool is the only one that reaches outside the app. It sends the coordinates you give it, and nothing about the farm.
 - Dependency: `mcp>=1.2,<2`. Version 2 of the SDK renamed the server class, and this code uses the version 1 API.
 
 Verified:
-- `pytest`: 204 tests pass, 5 of them new (the tools, the missing-record messages, the stale flag after a change, and the tool listing with its annotations).
+- `pytest`: 213 tests pass. Of the new ones, 5 cover the four tools and 9 cover the weather client and tool. The weather tests use a mock HTTP transport, so they never touch the network.
 - `ruff check .` passes.
-- Over stdio: the server answered the handshake and `tools/list` with all four tools marked read-only, and `tools/call` returned the farm and a saved batch answer from the live database.
+- Over stdio: the server answered the handshake and `tools/list` with all five tools marked read-only, and `tools/call` returned the farm and a saved batch answer from the live database. The weather tool returned a live two-day forecast for Green Valley's coordinates.
 
 Open items:
 - Not yet connected to Claude Desktop. The configuration is in the architecture doc, section 19. It needs the local paths of the project.
