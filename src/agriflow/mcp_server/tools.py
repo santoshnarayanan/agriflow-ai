@@ -14,11 +14,13 @@ from agriflow.repositories.batch_answer_repository import BatchAnswerRepository
 from agriflow.repositories.crop_repository import CropRepository
 from agriflow.repositories.farm_repository import FarmRepository
 from agriflow.repositories.field_repository import FieldRepository
+from agriflow.repositories.reading_repository import ReadingRepository
 from agriflow.services.batch_answer_service import BatchAnswerService
 from agriflow.services.crop_service import CropService
-from agriflow.services.errors import NotFoundError
+from agriflow.services.errors import BusinessRuleError, NotFoundError
 from agriflow.services.farm_service import FarmService
 from agriflow.services.field_service import FieldService
+from agriflow.services.reading_service import ReadingService
 from agriflow.services.recommendation_service import RecommendationService
 from agriflow.weather.open_meteo import WeatherUnavailableError, get_forecast
 
@@ -29,6 +31,12 @@ def _fields(session: Session) -> FieldService:
 
 def _crops(session: Session) -> CropService:
     return CropService(FieldRepository(session), CropRepository(session))
+
+
+def _readings(session: Session) -> ReadingService:
+    return ReadingService(
+        _fields(session), FarmService(FarmRepository(session)), ReadingRepository(session)
+    )
 
 
 def list_farms(session: Session) -> list[dict[str, Any]]:
@@ -68,6 +76,56 @@ def get_batch_answer(session: Session, field_id: UUID) -> dict[str, Any] | None:
     except NotFoundError as exc:
         raise ValueError(str(exc)) from exc
     return None if view is None else view.model_dump(mode="json")
+
+
+def soil_moisture_summary(session: Session, field_id: UUID, days: int = 7) -> dict[str, Any]:
+    """Soil moisture for one field over the last few days: latest value, range, daily averages."""
+    try:
+        return _readings(session).soil_moisture_summary(field_id, days)
+    except (NotFoundError, BusinessRuleError) as exc:
+        raise ValueError(str(exc)) from exc
+
+
+def irrigation_summary(session: Session, field_id: UUID, days: int = 14) -> dict[str, Any]:
+    """Watering events for one field over the last few days, with the total water applied."""
+    try:
+        return _readings(session).irrigation_summary(field_id, days)
+    except (NotFoundError, BusinessRuleError) as exc:
+        raise ValueError(str(exc)) from exc
+
+
+def get_farm_weather(session: Session, farm_id: UUID, days: int = 3) -> dict[str, Any]:
+    """Live forecast for a farm, using the coordinates stored on it. Calls Open-Meteo."""
+    try:
+        farm = FarmService(FarmRepository(session)).get(farm_id)
+    except NotFoundError as exc:
+        raise ValueError(str(exc)) from exc
+    if farm.latitude is None or farm.longitude is None:
+        raise ValueError(
+            f"{farm.name} has no coordinates yet. Add latitude and longitude to the farm "
+            "with PUT /farms/{id}, then try again."
+        )
+    try:
+        forecast = get_forecast(farm.latitude, farm.longitude, days)
+    except WeatherUnavailableError as exc:
+        raise ValueError(str(exc)) from exc
+    return {"farm": {"id": str(farm.id), "name": farm.name}, **forecast}
+
+
+def farm_summary_text(session: Session) -> str:
+    """A short plain-text overview of every farm and its fields, for the farm summary resource."""
+    lines: list[str] = []
+    for farm in FarmService(FarmRepository(session)).list():
+        fields = _fields(session).list_for_farm(farm.id)
+        area = sum(f.area_ha for f in fields)
+        place = f" ({farm.region})" if farm.region else ""
+        count = f"{len(fields)} field" + ("" if len(fields) == 1 else "s")
+        lines.append(f"{farm.name}{place}: {count}, {area:.1f} ha in total")
+        for field in fields:
+            lines.append(
+                f"  - {field.name}: {field.area_ha} ha, soil {field.soil_type or 'not recorded'}"
+            )
+    return "\n".join(lines) if lines else "No farms yet."
 
 
 def get_weather_forecast(latitude: float, longitude: float, days: int = 3) -> dict[str, Any]:

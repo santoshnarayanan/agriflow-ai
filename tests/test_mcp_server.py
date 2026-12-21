@@ -69,10 +69,14 @@ def test_batch_answer_is_none_until_one_is_saved_then_stale_after_a_change(sessi
     context = recommendations.field_context(field.id)
     answers.record_submission("b-mcp", datetime.now(UTC), "claude-haiku-5-5", {field.id: context})
     answers.record_result(
-        "b-mcp", field.id,
-        recommendation=FieldRecommendation(summary="Monitor emergence.", urgency="low",
-                                           actions=[], confidence="low", data_gaps=[]),
-        error=None, usage=None, saved_at=datetime.now(UTC),
+        "b-mcp",
+        field.id,
+        recommendation=FieldRecommendation(
+            summary="Monitor emergence.", urgency="low", actions=[], confidence="low", data_gaps=[]
+        ),
+        error=None,
+        usage=None,
+        saved_at=datetime.now(UTC),
     )
 
     saved = tools.get_batch_answer(session, field.id)
@@ -87,7 +91,16 @@ def test_batch_answer_is_none_until_one_is_saved_then_stale_after_a_change(sessi
 def test_server_lists_its_read_only_tools():
     listed = asyncio.run(mcp.list_tools())
     names = sorted(t.name for t in listed)
-    assert names == ["get_batch_answer", "get_field", "get_weather_forecast", "list_farms", "list_fields"]
+    assert names == [
+        "get_batch_answer",
+        "get_farm_weather",
+        "get_field",
+        "get_weather_forecast",
+        "irrigation_summary",
+        "list_farms",
+        "list_fields",
+        "soil_moisture_summary",
+    ]
     for tool in listed:
         assert tool.annotations is not None
         assert tool.annotations.readOnlyHint is True

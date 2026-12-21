@@ -21,8 +21,9 @@ EXTERNAL_READ = ToolAnnotations(
 mcp = FastMCP(
     "agriflow",
     instructions=(
-        "Read-only access to AGRIFLOW-AI: farms, their fields and crops, and the saved "
-        "nightly-batch recommendation for each field. Nothing here changes data or calls Claude."
+        "Read-only access to AGRIFLOW-AI: farms, their fields and crops, the saved "
+        "nightly-batch recommendation for each field, soil moisture and irrigation history, "
+        "and live weather. Nothing here changes data or calls Claude."
     ),
 )
 
@@ -66,6 +67,56 @@ def get_batch_answer(field_id: UUID) -> dict[str, Any] | None:
     """
     with _session() as session:
         return tools.get_batch_answer(session, field_id)
+
+
+@mcp.tool(annotations=READ_ONLY)
+def soil_moisture_summary(field_id: UUID, days: int = 7) -> dict[str, Any]:
+    """Get soil moisture for a field over the last 1 to 30 days: the latest reading, the range,
+    and a daily average. Use it to judge whether a field is dry.
+
+    Values are volumetric water content in percent, at the standard sensor depth.
+    """
+    with _session() as session:
+        return tools.soil_moisture_summary(session, field_id, days)
+
+
+@mcp.tool(annotations=READ_ONLY)
+def irrigation_summary(field_id: UUID, days: int = 14) -> dict[str, Any]:
+    """Get the watering events for a field over the last 1 to 30 days, with the total water applied
+    in millimetres. Use it to see when a field was last irrigated.
+    """
+    with _session() as session:
+        return tools.irrigation_summary(session, field_id, days)
+
+
+@mcp.tool(annotations=EXTERNAL_READ)
+def get_farm_weather(farm_id: UUID, days: int = 3) -> dict[str, Any]:
+    """Get the live weather for a farm, using the latitude and longitude stored on it.
+
+    Use this when the user asks about the weather at a farm. If the farm has no coordinates yet,
+    the result says so. Calls Open-Meteo, a public service.
+    """
+    with _session() as session:
+        return tools.get_farm_weather(session, farm_id, days)
+
+
+@mcp.resource("agriflow://farms/summary", mime_type="text/plain")
+def farm_summary() -> str:
+    """Every farm and its fields, with areas and soil types. Read-only."""
+    with _session() as session:
+        return tools.farm_summary_text(session)
+
+
+@mcp.prompt()
+def morning_review() -> str:
+    """A ready-made check of every farm: which fields may need water, and what the weather is doing."""
+    return (
+        "Do a morning review of AGRIFLOW-AI. Use list_farms to find every farm. For each field on "
+        "each farm (list_fields), call soil_moisture_summary with days=3 and irrigation_summary with "
+        "days=7. For each farm that has coordinates, call get_farm_weather. Then report: which fields "
+        "look dry and need checking, which were watered recently, and what rain is forecast. Say when "
+        "a farm has no weather coordinates or a field has no readings. Do not invent numbers."
+    )
 
 
 @mcp.tool(annotations=EXTERNAL_READ)
