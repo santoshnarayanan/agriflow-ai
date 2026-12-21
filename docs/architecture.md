@@ -1305,8 +1305,11 @@ flowchart LR
 | `list_fields(farm_id)` | The fields on one farm | fields |
 | `get_field(field_id)` | One field, with its crops and their dates | fields, crops |
 | `get_batch_answer(field_id)` | The newest saved batch answer, or null, with a `stale` flag | batch_answers, fields, crops |
+| `get_weather_forecast(latitude, longitude, days)` | Live weather now and a daily outlook for up to 7 days, from Open-Meteo | Nothing in the database. Calls Open-Meteo, a public REST API |
 
 Every tool is read-only and marked `readOnlyHint`. None of them calls Claude, so a client can use them freely without spending credits.
+
+The weather tool is the one exception to the database rule: it makes an HTTP call to Open-Meteo, so it is marked `openWorldHint`. It needs coordinates, because farms store only a region name. Each call has a 10-second timeout, and a failure becomes one clear message for the client.
 
 **How it connects.** The client starts the server as a child process and talks to it over standard input and output. The server opens no network port. It runs under the same user and reads the same `.env` file as the API, from the project folder.
 
@@ -1324,6 +1327,6 @@ Every tool is read-only and marked `readOnlyHint`. None of them calls Claude, so
 }
 ```
 
-**Privacy.** Whatever a tool returns is sent to the client, and for Claude Desktop that means it reaches Claude. The tools return farm and field names, areas, crops and saved recommendations. They never return the API key or the contents of `.env`. The server reads the database address from `.env`, as the API does. Tell the client only what you're happy to share.
+**Privacy.** Whatever a tool returns is sent to the client, and for Claude Desktop that means it reaches Claude. The tools return farm and field names, areas, crops, saved recommendations, and weather for the coordinates you give. The weather call sends only those coordinates to Open-Meteo. They never return the API key or the contents of `.env`. The server reads the database address from `.env`, as the API does. Tell the client only what you're happy to share.
 
 **Checks.** `pytest` covers the tools and the tool listing. Over stdio, the server answered the handshake, listed the four tools, and returned real data from the database. The MCP inspector is the next check.

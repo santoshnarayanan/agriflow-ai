@@ -20,6 +20,7 @@ from agriflow.services.errors import NotFoundError
 from agriflow.services.farm_service import FarmService
 from agriflow.services.field_service import FieldService
 from agriflow.services.recommendation_service import RecommendationService
+from agriflow.weather.open_meteo import WeatherUnavailableError, get_forecast
 
 
 def _fields(session: Session) -> FieldService:
@@ -67,3 +68,14 @@ def get_batch_answer(session: Session, field_id: UUID) -> dict[str, Any] | None:
     except NotFoundError as exc:
         raise ValueError(str(exc)) from exc
     return None if view is None else view.model_dump(mode="json")
+
+
+def get_weather_forecast(latitude: float, longitude: float, days: int = 3) -> dict[str, Any]:
+    """Live forecast for a place: the current weather and a daily outlook. Calls Open-Meteo.
+
+    It doesn't read the database, and it needs coordinates, because farms store a region name only.
+    """
+    try:
+        return get_forecast(latitude, longitude, days)
+    except WeatherUnavailableError as exc:
+        raise ValueError(str(exc)) from exc
