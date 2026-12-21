@@ -13,6 +13,8 @@ class FarmIn(BaseModel):
 
     name: str = Field(min_length=1, max_length=200)
     region: str | None = Field(default=None, max_length=200)
+    latitude: float | None = Field(default=None, ge=-90, le=90, description="Decimal degrees")
+    longitude: float | None = Field(default=None, ge=-180, le=180, description="Decimal degrees")
 
 
 class FieldIn(BaseModel):
