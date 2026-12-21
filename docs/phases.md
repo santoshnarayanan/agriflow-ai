@@ -63,7 +63,7 @@ flowchart TB
 | 9 | Cost, caching and evals | Prompt caching, Batches, token budgets, an evaluation gate | Done (batch charge confirmed on the Console, 29 November 2026) | feature/phase-9-cost-evals |
 | 9.5 | Batch answers in the database | Nightly batch answers stored per field, with the newest shown on the Fields screen | Done | feature/phase-9-5-batch-results |
 | 10 | Time-series data and forecasting | TimescaleDB, sensor and weather tools, a forecasting baseline | Done (simulated data) | feature/phase-10-timeseries |
-| 11 | MCP server | Farm data available to Claude Desktop and other MCP clients | Done (checked over stdio; not yet tried in Claude Desktop) | feature/phase-11-mcp |
+| 11 | MCP server | Farm data available to Claude Desktop and other MCP clients | Done (checked over stdio, in the MCP Inspector and in Claude Desktop, 22 December 2026) | feature/phase-11-weather-tool |
 | 12 | Multi-agent orchestrator | Soil, weather and disease agents under one coordinator | Planned | |
 | 13 | Feedback and adaptive ranking | Learn from accept and reject decisions | Planned | |
 | 14 | Guardrails and approvals | Human sign-off for actions; prompt-injection and safety checks | Planned | |
@@ -527,27 +527,40 @@ Carried forward (not blocking completion):
 
 **Goal:** expose the farm data through the Model Context Protocol, so Claude Desktop and other clients can use it.
 
-**Status (21 December 2026): done on the branch, with one check still open.** The server runs over stdio, lists its four tools, and returns real data from the database. Not yet tried in Claude Desktop itself.
+```mermaid
+flowchart LR
+    client[Client: Claude Desktop] -->|asks what is offered| srv[agriflow server]
+    srv -->|tools, resource, prompt| client
+    client -->|calls one tool, after your approval| srv
+    srv --> db[(Database)]
+    srv --> om[Open-Meteo weather]
+```
+
+**Status (22 December 2026): done.** The server runs over stdio, lists its eight tools, offers one resource and one prompt, and returns real data from the database. The MCP Inspector has been run. Claude Desktop lists the farms and returns the Green Valley forecast after each call is approved.
 
 Built:
 - `src/agriflow/mcp_server/`: `tools.py` holds the tool functions. Each takes a database session and returns JSON-ready data, and they reuse the existing services, so the rules are not copied. `server.py` registers them with the MCP SDK. `__main__.py` starts the server: `python -m agriflow.mcp_server`.
-- Four read-only tools: `list_farms`, `list_fields(farm_id)`, `get_field(field_id)` (with crops), and `get_batch_answer(field_id)` (the saved nightly-batch answer, with its stale flag). Each is marked `readOnlyHint` and not destructive.
+- Four read-only farm and batch tools: `list_farms`, `list_fields(farm_id)`, `get_field(field_id)` (with crops), and `get_batch_answer(field_id)` (the saved nightly-batch answer, with its stale flag). Each is marked `readOnlyHint` and not destructive.
+- Farms can store optional coordinates (`latitude`, `longitude`), added by migration `b7c2d9a41e05`. They are set through `PUT /farms/{id}`. `get_farm_weather(farm_id, days)` uses them, and says so when a farm has none.
+- One resource, `agriflow://farms/summary`: a plain-text list of farms and fields, for clients that read context directly.
+- One prompt, `morning_review`: a ready-made check of every field's soil moisture and irrigation, plus the weather for farms with coordinates.
+- Two read-only readings tools, reusing `ReadingService` (the same summaries the Assistant uses): `soil_moisture_summary(field_id, days)` gives the latest reading, the range and a daily average for 1 to 30 days; `irrigation_summary(field_id, days)` gives the watering events and the total water applied in mm. An unknown field or an out-of-range `days` becomes a clear message.
 - A fifth tool, `get_weather_forecast(latitude, longitude, days)`, reads live weather from Open-Meteo (`src/agriflow/weather/open_meteo.py`). It is marked `openWorldHint`, because it reaches a public service. Open-Meteo needs no key. Inputs are checked before the call, the call has a 10-second timeout, and any failure becomes one clear message. Attribution (CC BY 4.0) is included in each result.
 - The tools never call Claude. The batch answer is read from the table, so using the server costs nothing.
 - The weather tool is the only one that reaches outside the app. It sends the coordinates you give it, and nothing about the farm.
 - Dependency: `mcp>=1.2,<2`. Version 2 of the SDK renamed the server class, and this code uses the version 1 API.
 
 Verified:
-- `pytest`: 213 tests pass. Of the new ones, 5 cover the four tools and 9 cover the weather client and tool. The weather tests use a mock HTTP transport, so they never touch the network.
+- `pytest`: 225 tests pass. Phase 11 tests cover the farm tools, the weather client and tool (a mock HTTP transport, so they never touch the network), the readings tools (readings seeded relative to now), the farm coordinates, the resource and the prompt.
 - `ruff check .` passes.
-- Over stdio: the server answered the handshake and `tools/list` with all five tools marked read-only, and `tools/call` returned the farm and a saved batch answer from the live database. The weather tool returned a live two-day forecast for Green Valley's coordinates.
+- Over stdio: the server answered the handshake and `tools/list` with all eight tools marked read-only, and `tools/call` returned the farm and a saved batch answer from the live database. The readings tools returned real numbers after 60 days of simulated readings were loaded (`scripts/seed_readings.py`). `get_farm_weather` returned a live forecast for Green Valley after its coordinates were set. The resource and the prompt both loaded.
+- The MCP Inspector connected, listed the tools, and ran the weather tool with coordinates entered by hand.
 
 Open items:
-- Not yet connected to Claude Desktop. The configuration is in the architecture doc, section 19. It needs the local paths of the project.
-- No resources or prompts yet. The plan lists them as an option, and the tools are enough for the first check.
-- The MCP inspector has not been run. It is the next check to do.
+- Connected to Claude Desktop through the `mcpServers` entry in its configuration file. The setup is in the architecture doc, section 19.
+- Not built: a satellite crop-health (NDVI) tool. It needs a satellite data source and its own checks, so it is a separate piece of work, not part of Phase 11.
 
-**Done when:** Claude Desktop can list fields and answer a question using the MCP server, with read-only scope. Met over stdio; the Claude Desktop check is still open.
+**Done when:** Claude Desktop can list fields and answer a question using the MCP server, with read-only scope. Met over stdio and in Claude Desktop (22 December 2026).
 
 ---
 
