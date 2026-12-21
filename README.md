@@ -16,8 +16,9 @@ An AI-powered agricultural intelligence platform, built as a hands-on project fo
 | 8 | RAG with citations | Done |
 | 9 | Cost, caching and evals | Done |
 | 9.5 | Batch answers in the database | Done |
+| 11 | MCP server (read-only farm data for Claude Desktop) | Done |
 | 10 | Time-series data and forecasting | Done (simulated data) |
-| 11–22 | MCP, multi-agent, feedback, guardrails, observability, open-source and vision models, full UI, deployment, events, workflows, gateway | Planned, see [docs/phases.md](docs/phases.md) |
+| 12–22 | Multi-agent, feedback, guardrails, observability, open-source and vision models, full UI, deployment, events, workflows, gateway | Planned, see [docs/phases.md](docs/phases.md) |
 
 ## Documentation
 

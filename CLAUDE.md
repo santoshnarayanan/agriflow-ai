@@ -20,6 +20,7 @@ Full vision: `project-knowledge/Project Envison.txt`. Background documents are i
 - First Claude call: `python scripts/hello_claude.py`
 - API (phase 2+): `uvicorn agriflow.api.main:app --reload`
 - Frontend (phase 5+): `cd frontend` then `npm install` then `npm run dev`
+- MCP server (phase 11+): `python -m agriflow.mcp_server` (stdio, for Claude Desktop; read-only tools in `src/agriflow/mcp_server/`).
 - Nightly batch (phase 9+): `python -m agriflow.batch submit`, then later `python -m agriflow.batch collect`. Answers are saved in the `batch_answers` table (phase 9.5); `collect` reads the newest batch id from the table.
 - Evaluation gate (phase 9+): `python -m evals --live --gate` before merging a change. It fails if any case in `evals/baseline.json` no longer passes. Update the baseline only with `--update-baseline`, and commit that file.
 - Evaluation set (phase 9+): `python -m evals --live` (calls Claude, spends credits); one case: `python -m evals --live --case ID`. Without `--live` it does nothing.
@@ -66,7 +67,7 @@ Use `127.0.0.1`, not `localhost`. On Windows, `localhost` adds about ten seconds
 9. Cost, caching, Batches and evals (done; batch charge confirmed on the Console cost export, 29 November 2026: $0.00016)
 9.5. Batch answers in the database (done): nightly batch answers are stored per field, and the Fields screen shows the latest one
 10. Time-series data (TimescaleDB) and forecasting (done 6 December 2026, with simulated data; merged to main in PR #15)
-11. MCP server
+11. MCP server (done: read-only tools; run with `python -m agriflow.mcp_server`)
 12. Multi-agent orchestrator
 13. Feedback and adaptive ranking
 14. Guardrails and approvals

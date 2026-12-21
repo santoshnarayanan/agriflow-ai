@@ -180,6 +180,7 @@ flowchart TB
     claude[claude<br/>the only Anthropic client]
     config[config<br/>settings]
     batch[batch<br/>nightly job: submit and collect]
+    mcp_server[mcp_server<br/>read-only tools for MCP clients]
 
     api --> services
     api --> repositories
@@ -203,6 +204,10 @@ flowchart TB
     batch --> claude
     batch --> db
     batch --> config
+    mcp_server --> services
+    mcp_server --> repositories
+    mcp_server --> db
+    mcp_server --> domain
     db --> config
     claude --> config
 
@@ -540,7 +545,7 @@ flowchart TB
 | Message Batches | Nightly field recommendations at half the price | in use | Phase 9 |
 | Files API | Upload a report once and reuse it | not yet | Phase 9 |
 | Memory tool | Per-farm preferences | not yet | Phase 13 |
-| MCP server | Farm data for Claude Desktop | not yet | Phase 11 |
+| MCP server | Farm data for Claude Desktop | in use (read-only) | Phase 11 |
 | Code execution tool | Statistics over readings | in use, on by default | Phase 10 |
 | Web search tool | Current advice | not yet | Phase 10 or later |
 | Claude Code setup | `CLAUDE.md` and project skills | in use | Hooks and subagents: Phase 9 |
@@ -1275,3 +1280,50 @@ flowchart TB
 | `python -m evals --live --gate` | No passing case has regressed | Yes |
 
 The database runs in Podman and is never part of the Git repository. The `.env` file holds the keys and is ignored by Git. Generated folders such as `.venv`, `frontend/node_modules`, `frontend/dist`, `batch_runs` and `evals/results` are not committed.
+
+
+## 19. MCP server (Phase 11)
+
+The MCP server lets a client such as Claude Desktop read the farm data. It is a second entry point beside the FastAPI routes, and it reuses the same services. It does not add rules of its own.
+
+```mermaid
+%%{init: {'theme': 'default', 'flowchart': {'useMaxWidth': false, 'htmlLabels': true}, 'sequence': {'useMaxWidth': false}, 'er': {'useMaxWidth': false}, 'themeVariables': {'fontSize': '16px'}}}%%
+flowchart LR
+    client([Claude Desktop or another MCP client]) -->|stdio, started by the client| server[MCP server<br/>mcp_server/server.py]
+    server --> tools[Tool functions<br/>mcp_server/tools.py]
+    tools --> services[Existing services<br/>field, crop, batch answer]
+    services --> repos[Repositories]
+    repos --> db[(PostgreSQL)]
+
+    classDef built fill:#c8e6c9,stroke:#2e7d32,color:#000
+    class server,tools built
+```
+
+| Tool | What it returns | Reads |
+|---|---|---|
+| `list_farms` | Every farm: id, name, region | farms |
+| `list_fields(farm_id)` | The fields on one farm | fields |
+| `get_field(field_id)` | One field, with its crops and their dates | fields, crops |
+| `get_batch_answer(field_id)` | The newest saved batch answer, or null, with a `stale` flag | batch_answers, fields, crops |
+
+Every tool is read-only and marked `readOnlyHint`. None of them calls Claude, so a client can use them freely without spending credits.
+
+**How it connects.** The client starts the server as a child process and talks to it over standard input and output. The server opens no network port. It runs under the same user and reads the same `.env` file as the API, from the project folder.
+
+**Claude Desktop configuration.** Add this to the Claude Desktop configuration file, after replacing the two paths with the project's location on your Mac. The `cwd` is needed so the server finds `.env`.
+
+```json
+{
+  "mcpServers": {
+    "agriflow": {
+      "command": "/path/to/agriflow-ai/.venv/bin/python",
+      "args": ["-m", "agriflow.mcp_server"],
+      "cwd": "/path/to/agriflow-ai"
+    }
+  }
+}
+```
+
+**Privacy.** Whatever a tool returns is sent to the client, and for Claude Desktop that means it reaches Claude. The tools return farm and field names, areas, crops and saved recommendations. They never return the API key or the contents of `.env`. The server reads the database address from `.env`, as the API does. Tell the client only what you're happy to share.
+
+**Checks.** `pytest` covers the tools and the tool listing. Over stdio, the server answered the handshake, listed the four tools, and returned real data from the database. The MCP inspector is the next check.
