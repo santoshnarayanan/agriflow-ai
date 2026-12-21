@@ -11,8 +11,16 @@ class FarmService:
     def __init__(self, farms: FarmRepository) -> None:
         self._farms = farms
 
-    def create(self, name: str, region: str | None = None) -> Farm:
-        return self._farms.add(Farm(name=name.strip(), region=region))
+    def create(
+        self,
+        name: str,
+        region: str | None = None,
+        latitude: float | None = None,
+        longitude: float | None = None,
+    ) -> Farm:
+        return self._farms.add(
+            Farm(name=name.strip(), region=region, latitude=latitude, longitude=longitude)
+        )
 
     def get(self, farm_id: UUID) -> Farm:
         farm = self._farms.get(farm_id)
@@ -23,9 +31,24 @@ class FarmService:
     def list(self) -> list[Farm]:
         return self._farms.list()
 
-    def rename(self, farm_id: UUID, name: str, region: str | None = None) -> Farm:
+    def rename(
+        self,
+        farm_id: UUID,
+        name: str,
+        region: str | None = None,
+        latitude: float | None = None,
+        longitude: float | None = None,
+    ) -> Farm:
+        # Like the region, the coordinates are replaced by what the caller sends (PUT semantics).
         current = self.get(farm_id)
-        updated = current.model_copy(update={"name": name.strip(), "region": region})
+        updated = current.model_copy(
+            update={
+                "name": name.strip(),
+                "region": region,
+                "latitude": latitude,
+                "longitude": longitude,
+            }
+        )
         result = self._farms.update(updated)
         if result is None:
             raise NotFoundError(f"Farm {farm_id} not found")

@@ -56,6 +56,8 @@ erDiagram
         uuid id PK
         string name
         string region
+        float latitude "optional, for weather"
+        float longitude "optional, for weather"
         timestamptz created_at
     }
     FIELD {
@@ -545,7 +547,7 @@ flowchart TB
 | Message Batches | Nightly field recommendations at half the price | in use | Phase 9 |
 | Files API | Upload a report once and reuse it | not yet | Phase 9 |
 | Memory tool | Per-farm preferences | not yet | Phase 13 |
-| MCP server | Farm data for Claude Desktop | in use (read-only) | Phase 11 |
+| MCP server | Farm, reading and weather data for Claude Desktop | in use (read-only) | Phase 11 |
 | Code execution tool | Statistics over readings | in use, on by default | Phase 10 |
 | Web search tool | Current advice | not yet | Phase 10 or later |
 | Claude Code setup | `CLAUDE.md` and project skills | in use | Hooks and subagents: Phase 9 |
@@ -1291,9 +1293,10 @@ The MCP server lets a client such as Claude Desktop read the farm data. It is a 
 flowchart LR
     client([Claude Desktop or another MCP client]) -->|stdio, started by the client| server[MCP server<br/>mcp_server/server.py]
     server --> tools[Tool functions<br/>mcp_server/tools.py]
-    tools --> services[Existing services<br/>field, crop, batch answer]
+    tools --> services[Existing services<br/>field, crop, batch answer, readings]
     services --> repos[Repositories]
     repos --> db[(PostgreSQL)]
+    tools --> openmeteo[Open-Meteo<br/>public REST API, no key]
 
     classDef built fill:#c8e6c9,stroke:#2e7d32,color:#000
     class server,tools built
@@ -1305,11 +1308,57 @@ flowchart LR
 | `list_fields(farm_id)` | The fields on one farm | fields |
 | `get_field(field_id)` | One field, with its crops and their dates | fields, crops |
 | `get_batch_answer(field_id)` | The newest saved batch answer, or null, with a `stale` flag | batch_answers, fields, crops |
+| `soil_moisture_summary(field_id, days)` | Soil moisture over 1 to 30 days: latest reading, min, max, daily average | soil moisture readings, fields |
+| `irrigation_summary(field_id, days)` | Watering events over 1 to 30 days, with the total water applied in mm | irrigation events, fields |
+| `get_farm_weather(farm_id, days)` | Live weather for a farm, using the coordinates stored on it. Says so if the farm has none | farms. Calls Open-Meteo |
 | `get_weather_forecast(latitude, longitude, days)` | Live weather now and a daily outlook for up to 7 days, from Open-Meteo | Nothing in the database. Calls Open-Meteo, a public REST API |
+
+Besides tools, the server offers two other MCP features:
+
+- **Resource** `agriflow://farms/summary`: a plain-text list of every farm and its fields, with areas and soil types. A client reads it directly, without calling a tool.
+- **Prompt** `morning_review`: a ready-made instruction that asks the model to check every field's soil moisture and irrigation, and to report the weather for farms that have coordinates. The user picks it from the client's menu.
 
 Every tool is read-only and marked `readOnlyHint`. None of them calls Claude, so a client can use them freely without spending credits.
 
-The weather tool is the one exception to the database rule: it makes an HTTP call to Open-Meteo, so it is marked `openWorldHint`. It needs coordinates, because farms store only a region name. Each call has a 10-second timeout, and a failure becomes one clear message for the client.
+The two weather tools are the exception to the database rule: they make an HTTP call to Open-Meteo, so they are marked `openWorldHint`. `get_weather_forecast` needs coordinates in the call. `get_farm_weather` uses the coordinates stored on the farm, which you add with `PUT /farms/{id}` (latitude and longitude, both optional). Farms without coordinates get a clear message instead of a forecast. Each call has a 10-second timeout, and a failure becomes one clear message for the client.
+
+**How a question flows.** The sequence below shows one question from start to answer. The app discovers the tools, Claude chooses one, and you approve each call before it runs.
+
+```mermaid
+sequenceDiagram
+    actor U as You
+    participant A as Claude Desktop (MCP client)
+    participant M as Claude model
+    participant S as agriflow MCP server
+    participant D as PostgreSQL
+    A->>S: initialize (handshake)
+    A->>S: tools/list (what can you do?)
+    S-->>A: names, descriptions, input schemas
+    U->>A: What farms do I have?
+    A->>M: question and tool list
+    M-->>A: request list_farms
+    A->>U: Allow this call?
+    U-->>A: Allow once
+    A->>S: tools/call list_farms
+    S->>D: read farms
+    D-->>S: rows
+    S-->>A: result
+    A->>M: result
+    M-->>A: answer
+    A-->>U: answer
+```
+
+**What leaves your Mac.** The diagram shows where data goes. Tool results are sent to the Claude model in the cloud, so they are shared with Anthropic. The weather tool sends only the coordinates to Open-Meteo.
+
+```mermaid
+flowchart LR
+    subgraph mac[Your Mac]
+        app[Claude Desktop] -->|stdio, no network port| srv[agriflow MCP server]
+        srv --> db[(PostgreSQL)]
+    end
+    app -->|question and tool results| cloud[Claude model in the cloud]
+    srv -->|coordinates only| om[Open-Meteo]
+```
 
 **How it connects.** The client starts the server as a child process and talks to it over standard input and output. The server opens no network port. It runs under the same user and reads the same `.env` file as the API, from the project folder.
 
@@ -1327,6 +1376,6 @@ The weather tool is the one exception to the database rule: it makes an HTTP cal
 }
 ```
 
-**Privacy.** Whatever a tool returns is sent to the client, and for Claude Desktop that means it reaches Claude. The tools return farm and field names, areas, crops, saved recommendations, and weather for the coordinates you give. The weather call sends only those coordinates to Open-Meteo. They never return the API key or the contents of `.env`. The server reads the database address from `.env`, as the API does. Tell the client only what you're happy to share.
+**Privacy.** Whatever a tool returns is sent to the client, and for Claude Desktop that means it reaches Claude. The tools return farm and field names, areas, crops, saved recommendations, soil moisture and irrigation history for a field, and weather for the coordinates you give. The weather call sends only those coordinates to Open-Meteo. They never return the API key or the contents of `.env`. The server reads the database address from `.env`, as the API does. Tell the client only what you're happy to share.
 
-**Checks.** `pytest` covers the tools and the tool listing. Over stdio, the server answered the handshake, listed the four tools, and returned real data from the database. The MCP inspector is the next check.
+**Checks.** `pytest` covers the tools, the readings and weather tools, the farm coordinates, the resource and the prompt (225 tests pass). Over stdio, the server lists eight tools, one resource and one prompt, and returns real data from the database, including simulated readings. The MCP Inspector connected, listed the tools, and ran the weather tool.

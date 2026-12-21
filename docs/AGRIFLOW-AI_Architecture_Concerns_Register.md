@@ -19,7 +19,7 @@ Statuses: `Not assessed`, `Investigating`, `Planned`, `In progress`, `Verified`,
 | AC-03 | Deterministic versus probabilistic execution | Critical | Not assessed |
 | AC-04 | Multi-agent orchestration and dependencies | Critical | Not assessed |
 | AC-05 | Claude API protocol and agentic loop | Critical | Not assessed |
-| AC-06 | MCP tool design and security | Critical | Not assessed |
+| AC-06 | MCP tool design and security | Critical | In progress |
 | AC-07 | Context management and agent isolation | High | Not assessed |
 | AC-08 | RAG accuracy and evidence | High | Not assessed |
 | AC-09 | Time-series forecasting reliability | High | Not assessed |
@@ -93,8 +93,24 @@ Statuses: `Not assessed`, `Investigating`, `Planned`, `In progress`, `Verified`,
 - **Risk:** Broad permissions, ambiguous schemas and untrusted tool output can cause unsafe actions.
 - **Review and mitigation:** Define narrow typed tools, authorization at execution, validation, timeouts and structured errors; separate read and write capabilities.
 - **Acceptance evidence:** Contract tests, unauthorized calls, malformed arguments and prompt-injection payloads; verify no privilege escalation.
-- **Status:** Not assessed
-- **Evidence / owner / next action:** TBD
+- **Status:** In progress
+- **Evidence (executed on branch `feature/phase-11-weather-tool`, 22 December 2026):**
+  - `pytest`: 225 passed, including `tests/test_mcp_server.py`, `tests/test_mcp_readings.py`, `tests/test_mcp_farm_features.py` and `tests/test_weather.py`. Malformed inputs (out-of-range coordinates, days outside 1 to 30, unknown ids) are refused with clear messages, and the weather tests use a mock HTTP transport.
+  - Read-only scope: all tools are marked `readOnlyHint`. No write tool exists, so privilege escalation through MCP is not possible today.
+  - Live check: the server answered over stdio, and Claude Desktop called its tools after the person approved each call.
+- **Not yet evidenced:** a test with a prompt-injection payload in farm data (for example a farm name that contains instructions), and a test that an unauthenticated remote caller is refused. Remote transport is not built.
+- **Owner / next action:** next, add the prompt-injection contract test and a test that fails if any tool is added without a read-only annotation.
+
+**Trust boundaries.** The diagram shows where the client, the server and external services meet. The approval step sits at the client. Tool results are data, and they can carry instructions from farm names or notes.
+
+```mermaid
+flowchart LR
+    user([You]) -->|approve each call| app[Claude Desktop]
+    app -->|stdio| srv[agriflow MCP server]
+    srv --> db[(PostgreSQL)]
+    srv -->|coordinates only| om[Open-Meteo]
+    app -->|results as data| model[Claude model]
+```
 
 ### AC-07 — Context management and agent isolation
 

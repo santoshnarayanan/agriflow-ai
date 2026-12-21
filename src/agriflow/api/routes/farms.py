@@ -13,7 +13,7 @@ router = APIRouter(prefix="/farms", tags=["farms"])
 
 @router.post("", response_model=Farm, status_code=status.HTTP_201_CREATED)
 def create_farm(body: FarmIn, service: FarmServiceDep) -> Farm:
-    return service.create(body.name, body.region)
+    return service.create(body.name, body.region, body.latitude, body.longitude)
 
 
 @router.get("", response_model=list[Farm])
@@ -30,7 +30,7 @@ def get_farm(farm_id: UUID, service: FarmServiceDep) -> Farm:
 def update_farm(
     farm_id: UUID, body: FarmIn, service: FarmServiceDep
 ) -> Farm:
-    return service.rename(farm_id, body.name, body.region)
+    return service.rename(farm_id, body.name, body.region, body.latitude, body.longitude)
 
 
 @router.delete("/{farm_id}", status_code=status.HTTP_204_NO_CONTENT)

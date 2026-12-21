@@ -149,6 +149,37 @@ Part A covers what we've already built (Phases 1 to 7). Part B covers what's pla
 
 ---
 
+### 14. MCP: tools, resources and prompts (Phase 11)
+
+**What it is:** the Model Context Protocol is a standard way for an app to ask a server what it offers, then call it. A server offers three kinds of things: **tools** (actions with inputs, which Claude chooses to call), **resources** (documents the app reads as context), and **prompts** (templates the user picks). The app does the discovering and the calling. Claude chooses a tool from the descriptions the server gives.
+
+```mermaid
+sequenceDiagram
+    participant A as App (MCP client)
+    participant S as Server
+    participant M as Claude
+    A->>S: tools/list
+    S-->>A: names, descriptions, input schemas
+    A->>M: question and tool list
+    M-->>A: use list_farms
+    A->>S: tools/call list_farms
+    S-->>A: result
+    A->>M: result
+    M-->>A: answer
+```
+
+**Where in the code:** `src/agriflow/mcp_server/`. `tools.py` holds the functions. `server.py` registers them and the descriptions the client sees. The tests are `tests/test_mcp_*.py`.
+
+**Exercise:** run `python -m agriflow.mcp_server` through the MCP Inspector and open the Tools tab. Change one tool's docstring, reload, and check that the description in the Inspector changed.
+
+**Common mistakes:**
+- Vague docstrings. The docstring becomes the description Claude reads when it chooses a tool.
+- Marking a tool read-only when it writes. The `readOnlyHint` is a promise to the client. The code must enforce it.
+- Relying on the approval prompt for safety. It helps the person decide, but the server must still validate every argument.
+- Exposing a server on the internet without authentication.
+
+---
+
 ## Part B: Planned concepts
 
 | Phase | Concept | What to learn | Exercise |
@@ -159,7 +190,6 @@ Part A covers what we've already built (Phases 1 to 7). Part B covers what's pla
 | 9 | Token counting | Counting tokens before sending, to set budgets | Count tokens for one photo at two sizes |
 | 9 | Evaluations | Labelled questions, pass criteria, regression checks | Write 20 questions with known answers and score a prompt change |
 | 10 | Forecasting and explanation | Separating a numeric forecast from Claude's explanation of it | Compare a simple forecast against Claude's own estimate |
-| 11 | MCP | Tools and resources, client configuration, read-only scopes | Expose one read-only tool and call it from Claude Desktop |
 | 12 | Multi-agent design | Coordinator and specialists, failure isolation, hand-off limits | Switch one specialist off and check the answer still helps |
 | 13 | Memory and feedback | The memory tool, and ranking from accept and reject decisions | Record ten decisions and see whether the ranking changes |
 | 14 | Guardrails | Prompt injection, human approval for changes, refusal handling | Put an instruction inside a PDF and check the assistant ignores it |
